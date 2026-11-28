@@ -35,6 +35,7 @@ import (
 )
 
 // +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictests,verbs=get;list;watch
+// +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictests/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictestruns,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictestruns/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictestruns/finalizers,verbs=update
@@ -102,6 +103,19 @@ func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 
 	if err := r.Status().Update(ctx, run); err != nil {
+		return ctrl.Result{}, err
+	}
+
+	// Propagate last-run summary onto the parent SyntheticTest status so the
+	// presentation API can serve it without querying individual SyntheticTestRuns.
+	patch := client.MergeFrom(syntheticTest.DeepCopy())
+	syntheticTest.Status.LastRunPhase = run.Status.Phase
+	if run.Status.FinishedAt != nil {
+		syntheticTest.Status.LastRunAt = run.Status.FinishedAt
+	} else if run.Spec.StartedAt != nil {
+		syntheticTest.Status.LastRunAt = run.Spec.StartedAt
+	}
+	if err := r.Status().Patch(ctx, syntheticTest, patch); err != nil {
 		return ctrl.Result{}, err
 	}
 

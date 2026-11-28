@@ -40,6 +40,7 @@ import (
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	"github.com/downlinklabs/downlink/operator/internal/controller"
+	"github.com/downlinklabs/downlink/operator/pkg/builder"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -210,7 +211,7 @@ func main() {
 	if err := (&controller.SyntheticTestReconciler{
 		Client:          mgr.GetClient(),
 		Scheme:          mgr.GetScheme(),
-		WorkflowBuilder: &controller.DefaultWorkflowBuilder{RunnerImage: runnerImage, PushgatewayURL: pushgatewayURL},
+		WorkflowBuilder: &builder.DefaultWorkflowBuilder{RunnerImage: runnerImage, PushgatewayURL: pushgatewayURL},
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "SyntheticTest")
 		os.Exit(1)
