@@ -25,14 +25,12 @@ func serviceAccountName(test *gridv1alpha1.SyntheticTest) string {
 	return test.Name
 }
 
-// WorkflowBuilder inflates a SyntheticTest into Argo workflow objects.
 // Implementations must be safe to call concurrently on the same instance.
 type WorkflowBuilder interface {
 	BuildCronWorkflow(ctx context.Context, test *gridv1alpha1.SyntheticTest) (*wfv1.CronWorkflow, error)
 	BuildWorkflow(ctx context.Context, test *gridv1alpha1.SyntheticTest) (*wfv1.Workflow, error)
 }
 
-// DefaultWorkflowBuilder is the production WorkflowBuilder.
 type DefaultWorkflowBuilder struct {
 	RunnerImage    string
 	PushgatewayURL string
@@ -87,7 +85,6 @@ func (b *DefaultWorkflowBuilder) BuildWorkflow(_ context.Context, test *gridv1al
 	}, nil
 }
 
-// buildWorkflowSpec constructs the shared WorkflowSpec from a SyntheticTest.
 func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *gridv1alpha1.SyntheticTest) wfv1.WorkflowSpec {
 	configMapName := test.Name + "-config"
 

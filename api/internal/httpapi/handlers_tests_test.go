@@ -14,7 +14,6 @@ import (
 	"github.com/downlinklabs/downlink/api/internal/httpapi"
 )
 
-// fakeStore is a test double for httpapi.Store.
 type fakeStore struct {
 	tests []httpapi.SyntheticTestView
 	runs  []httpapi.SyntheticTestRunView

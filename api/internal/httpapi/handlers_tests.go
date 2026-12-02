@@ -9,18 +9,15 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// TestsHandler handles SyntheticTest endpoints.
 type TestsHandler struct {
 	store     Store
 	clusterID string
 }
 
-// NewTestsHandler constructs a TestsHandler.
 func NewTestsHandler(store Store, clusterID string) *TestsHandler {
 	return &TestsHandler{store: store, clusterID: clusterID}
 }
 
-// List handles GET /api/v1/tests.
 func (h *TestsHandler) List(w http.ResponseWriter, r *http.Request) {
 	tests, err := h.store.ListTests(r.Context(), h.clusterID)
 	if err != nil {
@@ -30,7 +27,6 @@ func (h *TestsHandler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"tests": tests})
 }
 
-// Get handles GET /api/v1/tests/{namespace}/{name}.
 func (h *TestsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")

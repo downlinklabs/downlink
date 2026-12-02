@@ -78,7 +78,6 @@ func TestGetRun_Returns404WhenMissing(t *testing.T) {
 }
 
 func TestListRuns_NullArtifactAndMessageSerializedCorrectly(t *testing.T) {
-	// ArtifactURL and Message should be JSON null when not set.
 	store := &fakeStore{
 		tests: []httpapi.SyntheticTestView{{Name: "t", Namespace: "ns"}},
 		runs: []httpapi.SyntheticTestRunView{
@@ -95,7 +94,6 @@ func TestListRuns_NullArtifactAndMessageSerializedCorrectly(t *testing.T) {
 		t.Fatalf("expected 200 got %d", w.Code)
 	}
 	body := w.Body.String()
-	// Fields must be present as null, not omitted.
 	if !contains(body, `"artifactUrl":null`) {
 		t.Errorf("expected artifactUrl:null in %s", body)
 	}

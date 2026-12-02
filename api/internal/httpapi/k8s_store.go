@@ -9,13 +9,11 @@ import (
 	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
-// k8sStore implements Store backed by the controller-runtime cache.
 type k8sStore struct {
 	client    client.Client
 	clusterID string
 }
 
-// NewK8sStore returns a Store backed by the controller-runtime cache-backed client.
 func NewK8sStore(c client.Client, clusterID string) Store {
 	return &k8sStore{client: c, clusterID: clusterID}
 }

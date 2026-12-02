@@ -19,7 +19,6 @@ import (
 	"github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
-// RunsHandler handles SyntheticTestRun endpoints.
 type RunsHandler struct {
 	store     Store
 	client    client.Client
@@ -28,12 +27,10 @@ type RunsHandler struct {
 	clusterID string
 }
 
-// NewRunsHandler constructs a RunsHandler.
 func NewRunsHandler(store Store, c client.Client, scheme *runtime.Scheme, b builder.WorkflowBuilder, clusterID string) *RunsHandler {
 	return &RunsHandler{store: store, client: c, scheme: scheme, builder: b, clusterID: clusterID}
 }
 
-// List handles GET /api/v1/tests/{namespace}/{name}/runs.
 func (h *RunsHandler) List(w http.ResponseWriter, r *http.Request) {
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
@@ -48,7 +45,6 @@ func (h *RunsHandler) List(w http.ResponseWriter, r *http.Request) {
 		limit = 100
 	}
 
-	// Verify parent test exists first.
 	if _, err := h.store.GetTest(r.Context(), h.clusterID, namespace, name); err != nil {
 		if errors.Is(err, ErrNotFound) {
 			writeError(w, http.StatusNotFound,
@@ -67,7 +63,6 @@ func (h *RunsHandler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"runs": runs})
 }
 
-// Get handles GET /api/v1/runs/{namespace}/{name}.
 func (h *RunsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
@@ -85,13 +80,12 @@ func (h *RunsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, run)
 }
 
-// Trigger handles POST /api/v1/tests/{namespace}/{name}/trigger.
 func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
 	ctx := r.Context()
 
-	// 1. Fetch the full SyntheticTest CR (builder needs the CRD object).
+	// builder.BuildWorkflow needs the full CRD struct, not the flattened Store view.
 	var syntheticTest gridv1alpha1.SyntheticTest
 	if err := h.client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &syntheticTest); err != nil {
 		if client.IgnoreNotFound(err) == nil {
@@ -103,7 +97,6 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 2. Check for an in-progress run.
 	runs, err := h.store.ListRuns(ctx, h.clusterID, namespace, name, 100)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error", "internal")
@@ -117,7 +110,6 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 3. Build the Argo Workflow with a unique name suffix to avoid collisions.
 	workflow, err := h.builder.BuildWorkflow(ctx, &syntheticTest)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error", "internal")
@@ -125,13 +117,11 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 	}
 	workflow.Name = workflow.Name + "-" + randomHex(5)
 
-	// 4. Create the Workflow.
 	if err := h.client.Create(ctx, workflow); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error", "internal")
 		return
 	}
 
-	// 5. Create the SyntheticTestRun CR.
 	now := metav1.NewTime(time.Now().UTC())
 	run := &gridv1alpha1.SyntheticTestRun{
 		ObjectMeta: metav1.ObjectMeta{
@@ -156,7 +146,6 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 6. Return the trigger result.
 	writeJSON(w, http.StatusAccepted, TriggerResult{
 		Cluster:   h.clusterID,
 		Namespace: namespace,

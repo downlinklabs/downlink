@@ -14,8 +14,7 @@ import (
 	"github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
-// Server is the HTTP API server. It implements controller-runtime's Runnable
-// so it can be registered with a manager via mgr.Add.
+// Server implements controller-runtime's Runnable; register with mgr.Add.
 type Server struct {
 	addr      string
 	apiKey    string
@@ -26,7 +25,6 @@ type Server struct {
 	builder   builder.WorkflowBuilder
 }
 
-// NewServer constructs a Server.
 func NewServer(addr, apiKey, clusterID string, store Store, c client.Client, scheme *runtime.Scheme, b builder.WorkflowBuilder) *Server {
 	return &Server{
 		addr:      addr,
@@ -43,8 +41,6 @@ func NewServer(addr, apiKey, clusterID string, store Store, c client.Client, sch
 // replicas can safely serve read traffic simultaneously.
 func (s *Server) NeedLeaderElection() bool { return false }
 
-// RouterForTest builds and returns the chi router without starting a listener.
-// Used in unit tests via net/http/httptest.
 func (s *Server) RouterForTest() http.Handler {
 	return s.buildRouter()
 }
@@ -79,7 +75,6 @@ func (s *Server) buildRouter() http.Handler {
 	return r
 }
 
-// Start builds the router, starts the HTTP server, and blocks until ctx is cancelled.
 func (s *Server) Start(ctx context.Context) error {
 	srv := &http.Server{Addr: s.addr, Handler: s.buildRouter()}
 

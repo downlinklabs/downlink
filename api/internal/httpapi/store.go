@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// ErrNotFound is returned by Store methods when the requested resource does not exist.
 var ErrNotFound = errors.New("not found")
 
 // Store is the read-only data access seam. The clusterID parameter on every method
@@ -19,7 +18,6 @@ type Store interface {
 	GetRun(ctx context.Context, clusterID, namespace, name string) (*SyntheticTestRunView, error)
 }
 
-// SyntheticTestView is the flattened read projection of a SyntheticTest CR.
 type SyntheticTestView struct {
 	Cluster      string     `json:"cluster"`
 	Namespace    string     `json:"namespace"`
@@ -29,7 +27,6 @@ type SyntheticTestView struct {
 	LastRunAt    *time.Time `json:"lastRunAt"`
 }
 
-// SyntheticTestRunView is the flattened read projection of a SyntheticTestRun CR.
 type SyntheticTestRunView struct {
 	Cluster     string     `json:"cluster"`
 	Namespace   string     `json:"namespace"`
@@ -42,14 +39,12 @@ type SyntheticTestRunView struct {
 	Message     *string    `json:"message"`
 }
 
-// TriggerResult is returned by the trigger endpoint.
 type TriggerResult struct {
 	Cluster   string `json:"cluster"`
 	Namespace string `json:"namespace"`
 	RunName   string `json:"runName"`
 }
 
-// ErrorResponse is the standard error shape for all error paths.
 type ErrorResponse struct {
 	Error string `json:"error"`
 	Code  string `json:"code"`
