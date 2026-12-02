@@ -1,9 +1,10 @@
 <!--
 Sync Impact Report (remove before committing)
 =============================================
-Version change: 1.1.0 → 1.2.0 (MINOR: new Design Principles section added with SOLID)
+Version change: 1.2.0 → 1.3.0 (MINOR: new Design Principle added)
 Added sections:
-  - Design Principles (S, O, L, I, D — each grounded in project-specific examples)
+  - Design Principles > Self-Documenting Code
+Modified sections: n/a
 Removed sections: n/a
 Follow-up TODOs: none
 -->
@@ -134,6 +135,22 @@ High-level modules MUST depend on abstractions, not concretions.
   it MUST NOT construct HTTP push clients directly — the `Pushgateway` instance MUST be
   constructed from the injected registry, keeping the reporter testable without a live endpoint.
 
+### Self-Documenting Code
+
+Code MUST communicate intent through well-named identifiers, types, and structure. Comments MUST
+NOT be added to explain what code does. A comment is only permitted when it explains:
+
+- something that deliberately breaks convention,
+- something that is exceptionally hard to read despite well-chosen names, or
+- a non-idiomatic construct that exists for a specific, non-obvious reason.
+
+When in doubt, the test for a valid comment is: "Would removing this comment confuse a future
+reader who understands the language and the domain?" If the answer is no, omit it.
+
+**Rationale**: Explanatory comments go stale as code evolves and create a false sense of
+documentation. Names and structure are the primary communication medium; comments that restate
+the code add noise and obscure the signal.
+
 ## Technology Stack
 
 - **Language**: Go (operator); TypeScript/Playwright (test payloads and metrics reporter)
@@ -204,4 +221,4 @@ The `CONSTITUTION_VERSION` MUST be incremented following semantic versioning:
 All PRs MUST be reviewed for compliance with the principles above. A PR that violates Principle III
 (Test-First) MUST NOT be merged regardless of other approvals.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-11-11
+**Version**: 1.3.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-01
