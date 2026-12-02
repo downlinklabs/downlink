@@ -45,7 +45,6 @@ env.local
 # Build folders
 bin/
 build/
-pkg/
 
 # Dependency directories
 vendor/

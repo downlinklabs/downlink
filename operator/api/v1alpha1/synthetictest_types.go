@@ -77,8 +77,15 @@ type SyntheticTestSpec struct {
 
 // SyntheticTestStatus defines the observed state of SyntheticTest.
 type SyntheticTestStatus struct {
-	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
+	// LastRunPhase is the phase of the most recent SyntheticTestRun (Succeeded, Failed, or Running).
+	// Empty when the test has never run.
+	// +kubebuilder:validation:Optional
+	LastRunPhase string `json:"lastRunPhase,omitempty"`
+
+	// LastRunAt is the completion timestamp of the most recent SyntheticTestRun.
+	// Nil when the test has never completed a run.
+	// +kubebuilder:validation:Optional
+	LastRunAt *metav1.Time `json:"lastRunAt,omitempty"`
 }
 
 // +kubebuilder:object:root=true

@@ -34,13 +34,14 @@ import (
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	"github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
 // SyntheticTestReconciler reconciles a SyntheticTest object
 type SyntheticTestReconciler struct {
 	client.Client
 	Scheme          *runtime.Scheme
-	WorkflowBuilder WorkflowBuilder
+	WorkflowBuilder builder.WorkflowBuilder
 }
 
 // +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictests,verbs=get;list;watch;create;update;patch;delete
