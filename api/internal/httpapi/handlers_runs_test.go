@@ -1,0 +1,118 @@
+package httpapi_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/downlinklabs/downlink/api/internal/httpapi"
+)
+
+func TestListRuns_Returns404WhenParentTestMissing(t *testing.T) {
+	store := &fakeStore{tests: []httpapi.SyntheticTestView{}} // no tests
+	r := buildRouter(store, "key", "c")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/tests/ns/missing/runs", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 got %d: %s", w.Code, w.Body.String())
+	}
+	var body httpapi.ErrorResponse
+	_ = json.NewDecoder(w.Body).Decode(&body)
+	if body.Code != "not_found" {
+		t.Errorf("expected code=not_found, got %q", body.Code)
+	}
+}
+
+func TestListRuns_ReturnsRunsForKnownTest(t *testing.T) {
+	store := &fakeStore{
+		tests: []httpapi.SyntheticTestView{{Name: "my-test", Namespace: "ns"}},
+		runs:  []httpapi.SyntheticTestRunView{{Name: "run-1", TestName: "my-test", Phase: "Succeeded"}},
+	}
+	r := buildRouter(store, "key", "c")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/tests/ns/my-test/runs", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 got %d: %s", w.Code, w.Body.String())
+	}
+	var body map[string]any
+	_ = json.NewDecoder(w.Body).Decode(&body)
+	runs, ok := body["runs"].([]any)
+	if !ok || len(runs) != 1 {
+		t.Fatalf("expected 1 run, got %v", body)
+	}
+}
+
+func TestGetRun_Returns200(t *testing.T) {
+	store := &fakeStore{
+		runs: []httpapi.SyntheticTestRunView{{Name: "run-abc", Namespace: "ns", Phase: "Succeeded"}},
+	}
+	r := buildRouter(store, "key", "c")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/runs/ns/run-abc", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestGetRun_Returns404WhenMissing(t *testing.T) {
+	store := &fakeStore{runs: []httpapi.SyntheticTestRunView{}}
+	r := buildRouter(store, "key", "c")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/runs/ns/missing-run", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 got %d", w.Code)
+	}
+}
+
+func TestListRuns_NullArtifactAndMessageSerializedCorrectly(t *testing.T) {
+	// ArtifactURL and Message should be JSON null when not set.
+	store := &fakeStore{
+		tests: []httpapi.SyntheticTestView{{Name: "t", Namespace: "ns"}},
+		runs: []httpapi.SyntheticTestRunView{
+			{Name: "r", TestName: "t", Phase: "Succeeded", ArtifactURL: nil, Message: nil},
+		},
+	}
+	r := buildRouter(store, "key", "c")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/tests/ns/t/runs", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 got %d", w.Code)
+	}
+	body := w.Body.String()
+	// Fields must be present as null, not omitted.
+	if !contains(body, `"artifactUrl":null`) {
+		t.Errorf("expected artifactUrl:null in %s", body)
+	}
+	if !contains(body, `"message":null`) {
+		t.Errorf("expected message:null in %s", body)
+	}
+}
+
+func contains(s, sub string) bool {
+	return len(s) >= len(sub) && (s == sub || len(s) > 0 && containsStr(s, sub))
+}
+
+func containsStr(s, sub string) bool {
+	for i := 0; i <= len(s)-len(sub); i++ {
+		if s[i:i+len(sub)] == sub {
+			return true
+		}
+	}
+	return false
+}
