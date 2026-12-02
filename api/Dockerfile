@@ -12,7 +12,7 @@ COPY operator/go.sum operator/go.sum
 COPY api/go.mod api/go.mod
 COPY api/go.sum api/go.sum
 
-RUN go work sync && go mod download -modfile=api/go.mod
+RUN go work sync && go mod download
 
 # Copy source.
 COPY operator/ operator/

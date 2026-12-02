@@ -2,6 +2,7 @@
   release release-runner \
   github-docker-login \
   operator-build operator-docker-build operator-docker-push operator-manifests operator-test \
+  api-build api-test api-docker-build api-docker-push \
   runner-docker-build runner-docker-push \
   chart-deps chart-lint chart-package \
   reporter-build reporter-test \
@@ -10,6 +11,8 @@
 GHCR_REGISTRY ?= ghcr.io/downlinklabs
 RUNNER_IMAGE  ?= $(GHCR_REGISTRY)/playwright-runner
 RUNNER_TAG    ?= $(shell git rev-parse --short HEAD)
+API_IMAGE     ?= $(GHCR_REGISTRY)/synthetics-api
+API_TAG       ?= $(RUNNER_TAG)
 
 BUMP ?= minor
 
@@ -28,6 +31,12 @@ help:
 	@echo "  operator-docker-push   Push the operator Docker image"
 	@echo "  operator-manifests     Regenerate CRDs and RBAC manifests"
 	@echo "  operator-test          Run operator unit tests"
+	@echo ""
+	@echo "API:"
+	@echo "  api-build              Build the api binary"
+	@echo "  api-test               Run api unit tests"
+	@echo "  api-docker-build       Build the api Docker image"
+	@echo "  api-docker-push        Build and push the api Docker image"
 	@echo ""
 	@echo "Runner:"
 	@echo "  runner-docker-build    Build the playwright runner image"
@@ -102,6 +111,21 @@ operator-manifests:
 
 operator-test:
 	$(MAKE) -C operator test
+
+##@ API
+
+api-build:
+	go build -o bin/api ./api/cmd/main.go
+
+api-test:
+	go test ./api/...
+
+api-docker-build:
+	docker build -f api/Dockerfile -t $(API_IMAGE):$(API_TAG) -t $(API_IMAGE):latest .
+
+api-docker-push: api-docker-build github-docker-login
+	docker push $(API_IMAGE):$(API_TAG)
+	docker push $(API_IMAGE):latest
 
 ##@ Runner
 
