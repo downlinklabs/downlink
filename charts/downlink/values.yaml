@@ -8,6 +8,20 @@ operator:
       cpu: 500m
       memory: 128Mi
 
+api:
+  image: ""
+  # api.key is the Bearer token required on all /api/v1 requests.
+  # Must be set at deploy time; the deployment will not start without it.
+  key: ""
+  clusterID: "default"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 64Mi
+
 runner:
   image: ""
   resources:
