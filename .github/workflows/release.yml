@@ -52,6 +52,16 @@ jobs:
             ghcr.io/downlinklabs/synthetics-operator:${{ github.ref_name }}
             ghcr.io/downlinklabs/synthetics-operator:latest
           platforms: linux/amd64,linux/arm64
+      - name: Build and push api image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          file: api/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/downlinklabs/synthetics-api:${{ github.ref_name }}
+            ghcr.io/downlinklabs/synthetics-api:latest
+          platforms: linux/amd64,linux/arm64
 
       - uses: azure/setup-helm@v4
 
