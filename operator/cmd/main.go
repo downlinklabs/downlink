@@ -85,8 +85,10 @@ func main() {
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	var runnerImage string
 	var pushgatewayURL string
-	flag.StringVar(&runnerImage, "runner-image", "", "Default container image for runner pods (overridden by SyntheticTest spec.container.image)")
-	flag.StringVar(&pushgatewayURL, "pushgateway-url", "", "Pushgateway URL injected as PUSHGATEWAY_URL env var into every CronWorkflow")
+	flag.StringVar(&runnerImage, "runner-image", "",
+		"Default container image for runner pods (overridden by SyntheticTest spec.container.image)")
+	flag.StringVar(&pushgatewayURL, "pushgateway-url", "",
+		"Pushgateway URL injected as PUSHGATEWAY_URL env var into every CronWorkflow")
 	opts := zap.Options{
 		Development: true,
 	}

@@ -36,7 +36,9 @@ type DefaultWorkflowBuilder struct {
 	PushgatewayURL string
 }
 
-func (b *DefaultWorkflowBuilder) BuildCronWorkflow(_ context.Context, test *gridv1alpha1.SyntheticTest) (*wfv1.CronWorkflow, error) {
+func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
+	_ context.Context, test *gridv1alpha1.SyntheticTest,
+) (*wfv1.CronWorkflow, error) {
 	if test.Spec.Source.Inline == "" {
 		return nil, fmt.Errorf("SyntheticTest %s/%s: spec.source.inline is required", test.Namespace, test.Name)
 	}
@@ -66,7 +68,9 @@ func (b *DefaultWorkflowBuilder) BuildCronWorkflow(_ context.Context, test *grid
 	}, nil
 }
 
-func (b *DefaultWorkflowBuilder) BuildWorkflow(_ context.Context, test *gridv1alpha1.SyntheticTest) (*wfv1.Workflow, error) {
+func (b *DefaultWorkflowBuilder) BuildWorkflow(
+	_ context.Context, test *gridv1alpha1.SyntheticTest,
+) (*wfv1.Workflow, error) {
 	if test.Spec.Source.Inline == "" {
 		return nil, fmt.Errorf("SyntheticTest %s/%s: spec.source.inline is required", test.Namespace, test.Name)
 	}

@@ -53,7 +53,7 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 
 			Expect(cwSpec.ServiceAccountName).To(Equal(wfSpec.ServiceAccountName))
 			Expect(cwSpec.Entrypoint).To(Equal(wfSpec.Entrypoint))
-			Expect(len(cwSpec.Templates)).To(Equal(len(wfSpec.Templates)))
+			Expect(cwSpec.Templates).To(HaveLen(len(wfSpec.Templates)))
 
 			cwContainer := cwSpec.Templates[0].Container
 			wfContainer := wfSpec.Templates[0].Container

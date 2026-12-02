@@ -130,7 +130,7 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 			Expect(fake.receivedTest.Name).To(Equal(testName))
 
 			applied := &wfv1.CronWorkflow{}
-			err = r.Client.Get(context.Background(), types.NamespacedName{Name: testName, Namespace: testNamespace}, applied)
+			err = r.Get(context.Background(), types.NamespacedName{Name: testName, Namespace: testNamespace}, applied)
 			Expect(err).NotTo(HaveOccurred())
 		})
 	})
@@ -146,7 +146,7 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 			Expect(err).To(MatchError(builderErr))
 
 			missing := &wfv1.CronWorkflow{}
-			getErr := r.Client.Get(context.Background(), types.NamespacedName{Name: testName, Namespace: testNamespace}, missing)
+			getErr := r.Get(context.Background(), types.NamespacedName{Name: testName, Namespace: testNamespace}, missing)
 			Expect(getErr).To(HaveOccurred())
 		})
 	})
@@ -185,7 +185,7 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			cm := &corev1.ConfigMap{}
-			err = r.Client.Get(context.Background(), types.NamespacedName{
+			err = r.Get(context.Background(), types.NamespacedName{
 				Name:      testName + "-artifact-repository",
 				Namespace: testNamespace,
 			}, cm)
@@ -215,7 +215,7 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			cm := &corev1.ConfigMap{}
-			err = r.Client.Get(context.Background(), types.NamespacedName{
+			err = r.Get(context.Background(), types.NamespacedName{
 				Name:      testName + "-artifact-repository",
 				Namespace: testNamespace,
 			}, cm)
@@ -241,7 +241,7 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			cm := &corev1.ConfigMap{}
-			err = r.Client.Get(context.Background(), types.NamespacedName{
+			err = r.Get(context.Background(), types.NamespacedName{
 				Name:      testName + "-artifact-repository",
 				Namespace: testNamespace,
 			}, cm)
@@ -271,7 +271,7 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			svcAcct := &corev1.ServiceAccount{}
-			err = r.Client.Get(context.Background(), types.NamespacedName{
+			err = r.Get(context.Background(), types.NamespacedName{
 				Name:      sa,
 				Namespace: testNamespace,
 			}, svcAcct)
