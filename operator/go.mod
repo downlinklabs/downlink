@@ -1,6 +1,6 @@
 module github.com/downlinklabs/downlink/operator
 
-go 1.25.7
+go 1.26.1
 
 require (
 	github.com/argoproj/argo-workflows/v3 v3.7.14
