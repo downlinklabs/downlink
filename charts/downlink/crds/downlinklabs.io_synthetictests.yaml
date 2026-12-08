@@ -1519,6 +1519,18 @@ spec:
             type: object
           status:
             description: SyntheticTestStatus defines the observed state of SyntheticTest.
+            properties:
+              lastRunAt:
+                description: |-
+                  LastRunAt is the completion timestamp of the most recent SyntheticTestRun.
+                  Nil when the test has never completed a run.
+                format: date-time
+                type: string
+              lastRunPhase:
+                description: |-
+                  LastRunPhase is the phase of the most recent SyntheticTestRun (Succeeded, Failed, or Running).
+                  Empty when the test has never run.
+                type: string
             type: object
         type: object
     served: true

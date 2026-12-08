@@ -24,4 +24,4 @@ Test files contain zero instrumentation code.
 - Test authors write standard Playwright tests; metrics are free.
 - Label consistency is enforced in one place (`LabelResolver`).
 - The reporter runs in the Playwright worker process, so metric state is per-worker; `pushAdd` handles parallel accumulation.
-- The operator's own `syntheticTestMetrics()` emission (Argo pod runtime) must be removed to avoid a duplicate metric source for `synthetic_test_duration_seconds`.
+- **`synthetic_test_duration_seconds` is now the operator's responsibility.** The reporter no longer emits this metric. The operator's `SyntheticTestRunReconciler` is the single authoritative source for end-to-end test duration, observed once per terminal `SyntheticTestRun`. The reporter emits only `synthetic_step_duration_seconds`.

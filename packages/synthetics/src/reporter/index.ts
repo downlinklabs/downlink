@@ -6,7 +6,7 @@ import type {
   TestStep,
 } from "@playwright/test/reporter";
 import { resolveTestSuite } from "./label-resolver.js";
-import { deriveTestStatus, deriveStepStatus } from "./status.js";
+import { deriveStepStatus } from "./status.js";
 
 export interface SyntheticsReporterOptions {
   pushgatewayUrl?: string;
@@ -14,12 +14,10 @@ export interface SyntheticsReporterOptions {
 }
 
 const STEP_BUCKETS = [0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
-const TEST_BUCKETS = [1, 5, 10, 30, 60, 120, 300];
 
 export default class SyntheticsReporter implements Reporter {
   private registry: Registry;
   private stepHistogram: Histogram;
-  private testHistogram: Histogram;
   private gateway: Pushgateway<"text/plain; version=0.0.4; charset=utf-8"> | null;
   private jobName: string;
 
@@ -40,14 +38,6 @@ export default class SyntheticsReporter implements Reporter {
         "environment",
       ],
       buckets: STEP_BUCKETS,
-      registers: [this.registry],
-    });
-
-    this.testHistogram = new Histogram({
-      name: "synthetic_test_duration_seconds",
-      help: "End-to-end duration of synthetic test runs in seconds",
-      labelNames: ["test_suite", "test_name", "status", "environment"],
-      buckets: TEST_BUCKETS,
       registers: [this.registry],
     });
 
@@ -75,16 +65,7 @@ export default class SyntheticsReporter implements Reporter {
       .observe(step.duration / 1000);
   }
 
-  async onTestEnd(test: TestCase, result: TestResult): Promise<void> {
-    this.testHistogram
-      .labels(
-        resolveTestSuite(test),
-        test.title,
-        deriveTestStatus(result),
-        process.env["GRID_ENV"] ?? "unknown",
-      )
-      .observe(result.duration / 1000);
-
+  async onTestEnd(_test: TestCase, _result: TestResult): Promise<void> {
     if (!this.gateway) return;
 
     try {

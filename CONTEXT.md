@@ -43,8 +43,12 @@ A one-shot Argo Workflows execution. Used for on-demand and CI-triggered runs. D
 _Avoid_: manual run, ad-hoc execution
 
 **Reporter**:
-The Playwright reporter plugin (`@downlink/synthetics/reporter`) baked into the Runner image. Subscribes to Playwright lifecycle hooks and pushes `synthetic_test_duration_seconds` and `synthetic_step_duration_seconds` histograms to the Pushgateway. Test authors write zero instrumentation code.
+The Playwright reporter plugin (`@downlink/synthetics/reporter`) baked into the Runner image. Subscribes to Playwright lifecycle hooks and pushes `synthetic_step_duration_seconds` to the Pushgateway. Test authors write zero instrumentation code.
 _Avoid_: metrics plugin, instrumentation layer
+
+**Probe Histogram**:
+`synthetic_test_duration_seconds` — emitted by the operator (`SyntheticTestRunReconciler`) on each terminal `SyntheticTestRun`, not the reporter. Authoritative source for end-to-end test duration. Supports `histogram_quantile(rate(...))` queries because it accumulates in a long-running process. `synthetic_step_duration_seconds` continues to be pushed by the reporter via Pushgateway.
+_Avoid_: test histogram (ambiguous — refers to step histogram in some contexts)
 
 ### Personas
 

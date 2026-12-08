@@ -18,10 +18,13 @@ package controller
 
 import (
 	"context"
+	"time"
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -30,6 +33,77 @@ import (
 
 	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
+
+func sampleCount(mfs []*dto.MetricFamily, name string) uint64 {
+	for _, mf := range mfs {
+		if mf.GetName() == name {
+			var total uint64
+			for _, m := range mf.GetMetric() {
+				total += m.GetHistogram().GetSampleCount()
+			}
+			return total
+		}
+	}
+	return 0
+}
+
+func sampleCountForLabels(mfs []*dto.MetricFamily, name string, labelFilter map[string]string) uint64 {
+	for _, mf := range mfs {
+		if mf.GetName() != name {
+			continue
+		}
+		for _, m := range mf.GetMetric() {
+			if labelsMatch(m.GetLabel(), labelFilter) {
+				return m.GetHistogram().GetSampleCount()
+			}
+		}
+	}
+	return 0
+}
+
+func labelsMatch(pairs []*dto.LabelPair, want map[string]string) bool {
+	got := make(map[string]string, len(pairs))
+	for _, p := range pairs {
+		got[p.GetName()] = p.GetValue()
+	}
+	for k, v := range want {
+		if got[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+func newTestRegistry() (*prometheus.Registry, *prometheus.HistogramVec) {
+	reg := prometheus.NewRegistry()
+	h := prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "synthetic_test_duration_seconds",
+		Help:    "End-to-end duration of synthetic test runs in seconds",
+		Buckets: []float64{1, 5, 10, 30, 60, 120, 300},
+	}, []string{"test_name", "test_suite", "status", "environment"})
+	reg.MustRegister(h)
+	return reg, h
+}
+
+func makeCompletedWorkflow(name, namespace, testName string, phase wfv1.WorkflowPhase, finishedAt *metav1.Time) *wfv1.Workflow {
+	wf := &wfv1.Workflow{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+			Labels: map[string]string{
+				"downlinklabs.io/synthetic-test": testName,
+			},
+		},
+		Status: wfv1.WorkflowStatus{
+			Phase:     phase,
+			StartedAt: metav1.NewTime(time.Now().Add(-10 * time.Second)),
+		},
+	}
+	if finishedAt != nil {
+		wf.Status.FinishedAt = *finishedAt
+	}
+	return wf
+}
 
 // makeWorkflowWithS3Artifact builds a minimal Workflow with a playwright-report S3 artifact
 // at the given bucket/key — used to verify artifactURL extraction without envtest.
@@ -140,6 +214,404 @@ var _ = Describe("SyntheticTestRun Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			// TODO(user): Add more specific assertions depending on your controller's reconciliation logic.
 			// Example: If you expect a certain status condition after reconciliation, verify it here.
+		})
+	})
+})
+
+var _ = Describe("SyntheticTestRun histogram emission", func() {
+	ctx := context.Background()
+	const ns = "default"
+
+	// T005: Succeeded workflow → 1 sample under status="passed"
+	Context("when a Succeeded workflow completes", func() {
+		const stName = "probe-metric-t005"
+		const wfName = "probe-metric-t005-run"
+
+		BeforeEach(func() {
+			st := &gridv1alpha1.SyntheticTest{
+				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
+				Spec: gridv1alpha1.SyntheticTestSpec{
+					Schedule: "*/5 * * * *", Entrypoint: "run",
+					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+				},
+			}
+			Expect(k8sClient.Create(ctx, st)).To(Succeed())
+
+			finishedAt := metav1.NewTime(time.Now())
+			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
+			wf.Status = wfv1.WorkflowStatus{
+				Phase:      wfv1.WorkflowSucceeded,
+				StartedAt:  metav1.NewTime(time.Now().Add(-10 * time.Second)),
+				FinishedAt: finishedAt,
+			}
+			Expect(k8sClient.Update(ctx, wf)).To(Succeed())
+		})
+
+		AfterEach(func() {
+			wf := &wfv1.Workflow{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
+				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
+			}
+			run := &gridv1alpha1.SyntheticTestRun{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
+				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
+			}
+			st := &gridv1alpha1.SyntheticTest{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
+				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
+			}
+		})
+
+		It("observes exactly 1 sample under status=passed", func() {
+			reg, h := newTestRegistry()
+			r := &SyntheticTestRunReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), ProbeHistogram: h}
+
+			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: wfName, Namespace: ns}})
+			Expect(err).NotTo(HaveOccurred())
+
+			mfs, err := reg.Gather()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"status": "passed"})).To(Equal(uint64(1)))
+		})
+	})
+
+	// T006: Failed workflow → 1 sample under status="failed", 0 under status="passed"
+	Context("when a Failed workflow completes", func() {
+		const stName = "probe-metric-t006"
+		const wfName = "probe-metric-t006-run"
+
+		BeforeEach(func() {
+			st := &gridv1alpha1.SyntheticTest{
+				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
+				Spec: gridv1alpha1.SyntheticTestSpec{
+					Schedule: "*/5 * * * *", Entrypoint: "run",
+					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+				},
+			}
+			Expect(k8sClient.Create(ctx, st)).To(Succeed())
+
+			finishedAt := metav1.NewTime(time.Now())
+			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowFailed, &finishedAt)
+			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
+			wf.Status = wfv1.WorkflowStatus{
+				Phase:      wfv1.WorkflowFailed,
+				StartedAt:  metav1.NewTime(time.Now().Add(-10 * time.Second)),
+				FinishedAt: finishedAt,
+			}
+			Expect(k8sClient.Update(ctx, wf)).To(Succeed())
+		})
+
+		AfterEach(func() {
+			wf := &wfv1.Workflow{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
+				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
+			}
+			run := &gridv1alpha1.SyntheticTestRun{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
+				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
+			}
+			st := &gridv1alpha1.SyntheticTest{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
+				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
+			}
+		})
+
+		It("observes 1 sample under status=failed and 0 under status=passed", func() {
+			reg, h := newTestRegistry()
+			r := &SyntheticTestRunReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), ProbeHistogram: h}
+
+			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: wfName, Namespace: ns}})
+			Expect(err).NotTo(HaveOccurred())
+
+			mfs, err := reg.Gather()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"status": "failed"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"status": "passed"})).To(Equal(uint64(0)))
+		})
+	})
+
+	// T007: Re-reconcile with existing annotation → count stays at 1
+	Context("when a run already has the probe-metric-observed annotation", func() {
+		const stName = "probe-metric-t007"
+		const wfName = "probe-metric-t007-run"
+
+		BeforeEach(func() {
+			st := &gridv1alpha1.SyntheticTest{
+				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
+				Spec: gridv1alpha1.SyntheticTestSpec{
+					Schedule: "*/5 * * * *", Entrypoint: "run",
+					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+				},
+			}
+			Expect(k8sClient.Create(ctx, st)).To(Succeed())
+
+			finishedAt := metav1.NewTime(time.Now())
+			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
+			wf.Status = wfv1.WorkflowStatus{
+				Phase:      wfv1.WorkflowSucceeded,
+				StartedAt:  metav1.NewTime(time.Now().Add(-10 * time.Second)),
+				FinishedAt: finishedAt,
+			}
+			Expect(k8sClient.Update(ctx, wf)).To(Succeed())
+		})
+
+		AfterEach(func() {
+			wf := &wfv1.Workflow{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
+				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
+			}
+			run := &gridv1alpha1.SyntheticTestRun{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
+				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
+			}
+			st := &gridv1alpha1.SyntheticTest{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
+				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
+			}
+		})
+
+		It("does not increment histogram count on re-reconcile", func() {
+			reg, h := newTestRegistry()
+			r := &SyntheticTestRunReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), ProbeHistogram: h}
+
+			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: wfName, Namespace: ns}})
+			Expect(err).NotTo(HaveOccurred())
+
+			mfs, err := reg.Gather()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sampleCount(mfs, "synthetic_test_duration_seconds")).To(Equal(uint64(1)))
+
+			// Second reconcile — annotation is set, count must not increase
+			_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: wfName, Namespace: ns}})
+			Expect(err).NotTo(HaveOccurred())
+
+			mfs, err = reg.Gather()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sampleCount(mfs, "synthetic_test_duration_seconds")).To(Equal(uint64(1)))
+		})
+	})
+
+	// T012: SyntheticTest with environment label → histogram carries that environment value
+	Context("when a SyntheticTest has an environment label", func() {
+		const stName = "probe-metric-t012"
+		const wfName = "probe-metric-t012-run"
+
+		BeforeEach(func() {
+			st := &gridv1alpha1.SyntheticTest{
+				ObjectMeta: metav1.ObjectMeta{
+					Name: stName, Namespace: ns,
+					Labels: map[string]string{"downlinklabs.io/environment": "production"},
+				},
+				Spec: gridv1alpha1.SyntheticTestSpec{
+					Schedule: "*/5 * * * *", Entrypoint: "run",
+					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+				},
+			}
+			Expect(k8sClient.Create(ctx, st)).To(Succeed())
+
+			finishedAt := metav1.NewTime(time.Now())
+			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
+			wf.Status = wfv1.WorkflowStatus{
+				Phase:      wfv1.WorkflowSucceeded,
+				StartedAt:  metav1.NewTime(time.Now().Add(-10 * time.Second)),
+				FinishedAt: finishedAt,
+			}
+			Expect(k8sClient.Update(ctx, wf)).To(Succeed())
+		})
+
+		AfterEach(func() {
+			wf := &wfv1.Workflow{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
+				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
+			}
+			run := &gridv1alpha1.SyntheticTestRun{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
+				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
+			}
+			st := &gridv1alpha1.SyntheticTest{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
+				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
+			}
+		})
+
+		It("carries environment=production on the histogram observation", func() {
+			reg, h := newTestRegistry()
+			r := &SyntheticTestRunReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), ProbeHistogram: h}
+
+			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: wfName, Namespace: ns}})
+			Expect(err).NotTo(HaveOccurred())
+
+			mfs, err := reg.Gather()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"environment": "production"})).To(Equal(uint64(1)))
+		})
+	})
+
+	// T013: SyntheticTest with no environment label → histogram carries environment="unknown"
+	Context("when a SyntheticTest has no environment label", func() {
+		const stName = "probe-metric-t013"
+		const wfName = "probe-metric-t013-run"
+
+		BeforeEach(func() {
+			st := &gridv1alpha1.SyntheticTest{
+				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
+				Spec: gridv1alpha1.SyntheticTestSpec{
+					Schedule: "*/5 * * * *", Entrypoint: "run",
+					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+				},
+			}
+			Expect(k8sClient.Create(ctx, st)).To(Succeed())
+
+			finishedAt := metav1.NewTime(time.Now())
+			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
+			wf.Status = wfv1.WorkflowStatus{
+				Phase:      wfv1.WorkflowSucceeded,
+				StartedAt:  metav1.NewTime(time.Now().Add(-10 * time.Second)),
+				FinishedAt: finishedAt,
+			}
+			Expect(k8sClient.Update(ctx, wf)).To(Succeed())
+		})
+
+		AfterEach(func() {
+			wf := &wfv1.Workflow{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
+				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
+			}
+			run := &gridv1alpha1.SyntheticTestRun{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
+				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
+			}
+			st := &gridv1alpha1.SyntheticTest{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
+				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
+			}
+		})
+
+		It("carries environment=unknown on the histogram observation", func() {
+			reg, h := newTestRegistry()
+			r := &SyntheticTestRunReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), ProbeHistogram: h}
+
+			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: wfName, Namespace: ns}})
+			Expect(err).NotTo(HaveOccurred())
+
+			mfs, err := reg.Gather()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"environment": "unknown"})).To(Equal(uint64(1)))
+		})
+	})
+
+	// T014: SyntheticTest with test-suite label → histogram carries that test_suite value
+	Context("when a SyntheticTest has a test-suite label", func() {
+		const stName = "probe-metric-t014"
+		const wfName = "probe-metric-t014-run"
+
+		BeforeEach(func() {
+			st := &gridv1alpha1.SyntheticTest{
+				ObjectMeta: metav1.ObjectMeta{
+					Name: stName, Namespace: ns,
+					Labels: map[string]string{"downlinklabs.io/test-suite": "checkout-flows"},
+				},
+				Spec: gridv1alpha1.SyntheticTestSpec{
+					Schedule: "*/5 * * * *", Entrypoint: "run",
+					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+				},
+			}
+			Expect(k8sClient.Create(ctx, st)).To(Succeed())
+
+			finishedAt := metav1.NewTime(time.Now())
+			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
+			wf.Status = wfv1.WorkflowStatus{
+				Phase:      wfv1.WorkflowSucceeded,
+				StartedAt:  metav1.NewTime(time.Now().Add(-10 * time.Second)),
+				FinishedAt: finishedAt,
+			}
+			Expect(k8sClient.Update(ctx, wf)).To(Succeed())
+		})
+
+		AfterEach(func() {
+			wf := &wfv1.Workflow{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
+				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
+			}
+			run := &gridv1alpha1.SyntheticTestRun{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
+				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
+			}
+			st := &gridv1alpha1.SyntheticTest{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
+				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
+			}
+		})
+
+		It("carries test_suite=checkout-flows on the histogram observation", func() {
+			reg, h := newTestRegistry()
+			r := &SyntheticTestRunReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), ProbeHistogram: h}
+
+			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: wfName, Namespace: ns}})
+			Expect(err).NotTo(HaveOccurred())
+
+			mfs, err := reg.Gather()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"test_suite": "checkout-flows"})).To(Equal(uint64(1)))
+		})
+	})
+
+	// T008: Workflow with nil FinishedAt → reconcile without error, count stays 0
+	Context("when a workflow has no FinishedAt timestamp", func() {
+		const stName = "probe-metric-t008"
+		const wfName = "probe-metric-t008-run"
+
+		BeforeEach(func() {
+			st := &gridv1alpha1.SyntheticTest{
+				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
+				Spec: gridv1alpha1.SyntheticTestSpec{
+					Schedule: "*/5 * * * *", Entrypoint: "run",
+					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+				},
+			}
+			Expect(k8sClient.Create(ctx, st)).To(Succeed())
+
+			// No FinishedAt — zero metav1.Time
+			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, nil)
+			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
+			wf.Status = wfv1.WorkflowStatus{
+				Phase:     wfv1.WorkflowSucceeded,
+				StartedAt: metav1.NewTime(time.Now().Add(-10 * time.Second)),
+				// FinishedAt intentionally zero
+			}
+			Expect(k8sClient.Update(ctx, wf)).To(Succeed())
+		})
+
+		AfterEach(func() {
+			wf := &wfv1.Workflow{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
+				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
+			}
+			run := &gridv1alpha1.SyntheticTestRun{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
+				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
+			}
+			st := &gridv1alpha1.SyntheticTest{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
+				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
+			}
+		})
+
+		It("completes without error and leaves histogram count at 0", func() {
+			reg, h := newTestRegistry()
+			r := &SyntheticTestRunReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), ProbeHistogram: h}
+
+			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: wfName, Namespace: ns}})
+			Expect(err).NotTo(HaveOccurred())
+
+			mfs, err := reg.Gather()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sampleCount(mfs, "synthetic_test_duration_seconds")).To(Equal(uint64(0)))
 		})
 	})
 })

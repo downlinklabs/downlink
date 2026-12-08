@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -43,7 +44,8 @@ import (
 
 type SyntheticTestRunReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	Scheme         *runtime.Scheme
+	ProbeHistogram prometheus.ObserverVec
 }
 
 func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -106,6 +108,22 @@ func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, err
 	}
 
+	status := "failed"
+	if workflow.Status.Phase == wfv1.WorkflowSucceeded {
+		status = "passed"
+	}
+	environment := syntheticTest.Labels["downlinklabs.io/environment"]
+	if environment == "" {
+		environment = "unknown"
+	}
+	testSuite := syntheticTest.Labels["downlinklabs.io/test-suite"]
+	if testSuite == "" {
+		testSuite = "unknown"
+	}
+	if err := r.observeProbeMetric(ctx, run, testName, testSuite, status, environment); err != nil {
+		return ctrl.Result{}, err
+	}
+
 	// Propagate last-run summary onto the parent SyntheticTest status so the
 	// presentation API can serve it without querying individual SyntheticTestRuns.
 	patch := client.MergeFrom(syntheticTest.DeepCopy())
@@ -148,6 +166,30 @@ func artifactURL(workflow *wfv1.Workflow) string {
 		}
 	}
 	return ""
+}
+
+func (r *SyntheticTestRunReconciler) observeProbeMetric(ctx context.Context, run *gridv1alpha1.SyntheticTestRun, testName, testSuite, status, environment string) error {
+	if run.Annotations["downlinklabs.io/probe-metric-observed"] == "true" {
+		return nil
+	}
+	if run.Status.FinishedAt == nil || run.Spec.StartedAt == nil {
+		return nil
+	}
+	duration := run.Status.FinishedAt.Sub(run.Spec.StartedAt.Time).Seconds()
+	r.ProbeHistogram.With(prometheus.Labels{
+		"test_name":   testName,
+		"test_suite":  testSuite,
+		"status":      status,
+		"environment": environment,
+	}).Observe(duration)
+
+	base := run.DeepCopy()
+	patch := client.MergeFrom(base)
+	if run.Annotations == nil {
+		run.Annotations = make(map[string]string)
+	}
+	run.Annotations["downlinklabs.io/probe-metric-observed"] = "true"
+	return r.Patch(ctx, run, patch)
 }
 
 func (r *SyntheticTestRunReconciler) SetupWithManager(mgr ctrl.Manager) error {
