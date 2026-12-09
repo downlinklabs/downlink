@@ -47,9 +47,9 @@ func sampleCount(mfs []*dto.MetricFamily, name string) uint64 {
 	return 0
 }
 
-func sampleCountForLabels(mfs []*dto.MetricFamily, name string, labelFilter map[string]string) uint64 {
+func sampleCountForLabels(mfs []*dto.MetricFamily, labelFilter map[string]string) uint64 {
 	for _, mf := range mfs {
-		if mf.GetName() != name {
+		if mf.GetName() != "synthetic_test_duration_seconds" {
 			continue
 		}
 		for _, m := range mf.GetMetric() {
@@ -85,11 +85,11 @@ func newTestRegistry() (*prometheus.Registry, *prometheus.HistogramVec) {
 	return reg, h
 }
 
-func makeCompletedWorkflow(name, namespace, testName string, phase wfv1.WorkflowPhase, finishedAt *metav1.Time) *wfv1.Workflow {
+func makeCompletedWorkflow(name, testName string, phase wfv1.WorkflowPhase, finishedAt *metav1.Time) *wfv1.Workflow {
 	wf := &wfv1.Workflow{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
-			Namespace: namespace,
+			Namespace: "default",
 			Labels: map[string]string{
 				"downlinklabs.io/synthetic-test": testName,
 			},
@@ -238,7 +238,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
 
 			finishedAt := metav1.NewTime(time.Now())
-			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			wf := makeCompletedWorkflow(wfName, stName, wfv1.WorkflowSucceeded, &finishedAt)
 			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
 			wf.Status = wfv1.WorkflowStatus{
 				Phase:      wfv1.WorkflowSucceeded,
@@ -272,7 +272,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"status": "passed"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{"status": "passed"})).To(Equal(uint64(1)))
 		})
 	})
 
@@ -292,7 +292,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
 
 			finishedAt := metav1.NewTime(time.Now())
-			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowFailed, &finishedAt)
+			wf := makeCompletedWorkflow(wfName, stName, wfv1.WorkflowFailed, &finishedAt)
 			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
 			wf.Status = wfv1.WorkflowStatus{
 				Phase:      wfv1.WorkflowFailed,
@@ -326,8 +326,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"status": "failed"})).To(Equal(uint64(1)))
-			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"status": "passed"})).To(Equal(uint64(0)))
+			Expect(sampleCountForLabels(mfs, map[string]string{"status": "failed"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{"status": "passed"})).To(Equal(uint64(0)))
 		})
 	})
 
@@ -347,7 +347,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
 
 			finishedAt := metav1.NewTime(time.Now())
-			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			wf := makeCompletedWorkflow(wfName, stName, wfv1.WorkflowSucceeded, &finishedAt)
 			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
 			wf.Status = wfv1.WorkflowStatus{
 				Phase:      wfv1.WorkflowSucceeded,
@@ -412,7 +412,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
 
 			finishedAt := metav1.NewTime(time.Now())
-			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			wf := makeCompletedWorkflow(wfName, stName, wfv1.WorkflowSucceeded, &finishedAt)
 			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
 			wf.Status = wfv1.WorkflowStatus{
 				Phase:      wfv1.WorkflowSucceeded,
@@ -446,7 +446,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"environment": "production"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{"environment": "production"})).To(Equal(uint64(1)))
 		})
 	})
 
@@ -466,7 +466,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
 
 			finishedAt := metav1.NewTime(time.Now())
-			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			wf := makeCompletedWorkflow(wfName, stName, wfv1.WorkflowSucceeded, &finishedAt)
 			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
 			wf.Status = wfv1.WorkflowStatus{
 				Phase:      wfv1.WorkflowSucceeded,
@@ -500,7 +500,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"environment": "unknown"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{"environment": "unknown"})).To(Equal(uint64(1)))
 		})
 	})
 
@@ -523,7 +523,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
 
 			finishedAt := metav1.NewTime(time.Now())
-			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, &finishedAt)
+			wf := makeCompletedWorkflow(wfName, stName, wfv1.WorkflowSucceeded, &finishedAt)
 			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
 			wf.Status = wfv1.WorkflowStatus{
 				Phase:      wfv1.WorkflowSucceeded,
@@ -557,7 +557,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, "synthetic_test_duration_seconds", map[string]string{"test_suite": "checkout-flows"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{"test_suite": "checkout-flows"})).To(Equal(uint64(1)))
 		})
 	})
 
@@ -577,7 +577,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
 
 			// No FinishedAt — zero metav1.Time
-			wf := makeCompletedWorkflow(wfName, ns, stName, wfv1.WorkflowSucceeded, nil)
+			wf := makeCompletedWorkflow(wfName, stName, wfv1.WorkflowSucceeded, nil)
 			Expect(k8sClient.Create(ctx, wf)).To(Succeed())
 			wf.Status = wfv1.WorkflowStatus{
 				Phase:     wfv1.WorkflowSucceeded,
