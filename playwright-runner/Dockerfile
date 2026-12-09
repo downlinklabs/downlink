@@ -25,16 +25,9 @@ RUN apt-get update && apt-get install -y \
 
 FROM base AS build
 
-# Copy workspace root manifests
-COPY package.json package-lock.json ./
+COPY playwright-runner/package.json ./
 
-# Copy workspace packages needed by the runner
-COPY packages/synthetics/ ./packages/synthetics/
-COPY playwright-runner/package.json ./playwright-runner/
-
-RUN npm ci --workspace=playwright-runner --workspace=@downlink/synthetics --include-workspace-root
-
-RUN npm run build -w @downlink/synthetics
+RUN npm install
 
 RUN npx playwright install chromium
 
@@ -44,8 +37,6 @@ FROM base AS runtime
 WORKDIR /app
 
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/packages/synthetics/package.json ./packages/synthetics/package.json
-COPY --from=build /app/packages/synthetics/dist ./packages/synthetics/dist
 COPY --from=build /root/.cache/ms-playwright /root/.cache/ms-playwright
 COPY playwright-runner/playwright.config.ts .
 
