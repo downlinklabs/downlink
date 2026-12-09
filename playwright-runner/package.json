@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@playwright/test": "^1.58.2",
-    "@downlink/synthetics": "0.1.2",
+    "@downlink/synthetics": "0.1.3",
     "prom-client": "^15.1.3",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3"
