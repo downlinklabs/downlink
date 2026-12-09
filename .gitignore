@@ -18,7 +18,6 @@ yarn-error.log*
 pnpm-debug.log*
 .pnp.*
 dist/
-!packages/synthetics/dist/
 build/
 coverage/
 .next/
