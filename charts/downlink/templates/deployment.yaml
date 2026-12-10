@@ -31,6 +31,16 @@ spec:
             - --health-probe-bind-address=:8081
             - --runner-image={{ .Values.runner.image }}
             - --pushgateway-url={{ include "downlink.pushgatewayURL" . }}
+            {{- if .Values.metrics.enabled }}
+            - --metrics-bind-address=:{{ .Values.metrics.port }}
+            - --metrics-secure=false
+            {{- end }}
+          ports:
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+              protocol: TCP
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

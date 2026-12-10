@@ -29,6 +29,17 @@ runner:
       cpu: 250m
       memory: 512Mi
 
+metrics:
+  # Enable the operator metrics endpoint (synthetic_test_duration_seconds histogram
+  # and standard controller-runtime metrics).
+  enabled: false
+  port: 8080
+  serviceMonitor:
+    # Requires the Prometheus Operator CRDs to be installed in the cluster.
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+
 workloadNamespace: downlink
 
 argo-workflows:
