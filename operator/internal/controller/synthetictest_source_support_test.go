@@ -67,7 +67,7 @@ var _ = Describe("SyntheticTest source support", func() {
 
 	It("marks a git source unsupported and does not schedule it", func() {
 		st := createTest("support-git", downlinkv1alpha1.SyntheticTestSource{
-			Git: &downlinkv1alpha1.GitSource{URL: "https://example.com/r.git"},
+			Git: &downlinkv1alpha1.GitSource{URL: testGitURL},
 		})
 		reconcileTest(st)
 
@@ -97,7 +97,7 @@ var _ = Describe("SyntheticTest source support", func() {
 
 	It("schedules a test again when it switches from git back to inline", func() {
 		st := createTest("support-git-to-inline", downlinkv1alpha1.SyntheticTestSource{
-			Git: &downlinkv1alpha1.GitSource{URL: "https://example.com/r.git"},
+			Git: &downlinkv1alpha1.GitSource{URL: testGitURL},
 		})
 		reconcileTest(st)
 		Expect(apierrors.IsNotFound(cronWorkflowErr(st))).To(BeTrue())

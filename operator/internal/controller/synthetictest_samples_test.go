@@ -23,7 +23,7 @@ var _ = Describe("SyntheticTest samples", func() {
 
 			st := &downlinkv1alpha1.SyntheticTest{}
 			Expect(sigsyaml.UnmarshalStrict(raw, st)).To(Succeed())
-			st.Namespace = "default"
+			st.Namespace = testNamespace
 			st.Name = name
 
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())

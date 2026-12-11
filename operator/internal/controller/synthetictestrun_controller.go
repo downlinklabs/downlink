@@ -33,6 +33,8 @@ import (
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	"github.com/downlinklabs/downlink/operator/internal/monitoring"
+	builderpkg "github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
 // +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictests,verbs=get;list;watch
@@ -60,7 +62,7 @@ func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, nil
 	}
 
-	testName := workflow.Labels["downlinklabs.io/synthetic-test"]
+	testName := workflow.Labels[builderpkg.SyntheticTestLabel]
 
 	syntheticTest := &downlinkv1alpha1.SyntheticTest{}
 	if err := r.Get(ctx, types.NamespacedName{Name: testName, Namespace: workflow.Namespace}, syntheticTest); err != nil {
@@ -177,10 +179,10 @@ func (r *SyntheticTestRunReconciler) observeProbeMetric(ctx context.Context, run
 	}
 	duration := run.Status.FinishedAt.Sub(run.Spec.StartedAt.Time).Seconds()
 	r.ProbeHistogram.With(prometheus.Labels{
-		"test_name":   testName,
-		"test_suite":  testSuite,
-		"status":      status,
-		"environment": environment,
+		monitoring.LabelTestName:    testName,
+		monitoring.LabelTestSuite:   testSuite,
+		monitoring.LabelStatus:      status,
+		monitoring.LabelEnvironment: environment,
 	}).Observe(duration)
 
 	base := run.DeepCopy()
@@ -198,7 +200,7 @@ func (r *SyntheticTestRunReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			predicate.NewPredicateFuncs(
 				func(object client.Object) bool {
 					labels := object.GetLabels()
-					_, ok := labels["downlinklabs.io/synthetic-test"]
+					_, ok := labels[builderpkg.SyntheticTestLabel]
 					return ok
 				},
 			),

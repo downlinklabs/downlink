@@ -37,7 +37,7 @@ var _ = Describe("SyntheticTest Controller", func() {
 
 		typeNamespacedName := types.NamespacedName{
 			Name:      resourceName,
-			Namespace: "default", // TODO(user):Modify as needed
+			Namespace: testNamespace,
 		}
 		synthetictest := &downlinkv1alpha1.SyntheticTest{}
 
@@ -48,11 +48,11 @@ var _ = Describe("SyntheticTest Controller", func() {
 				resource := &downlinkv1alpha1.SyntheticTest{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
-						Namespace: "default",
+						Namespace: testNamespace,
 					},
 					Spec: downlinkv1alpha1.SyntheticTestSpec{
-						Schedule:   "*/5 * * * *",
-						Entrypoint: "run",
+						Schedule:   testSchedule,
+						Entrypoint: testEntrypoint,
 						Source: downlinkv1alpha1.SyntheticTestSource{
 							Inline: "import { test } from '@playwright/test'; test('noop', () => {});",
 						},

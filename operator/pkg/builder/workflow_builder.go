@@ -13,8 +13,10 @@ import (
 )
 
 const (
-	DefaultName    = "playwright"
-	testsMountPath = "/app/tests"
+	DefaultName        = "playwright"
+	SyntheticTestLabel = "downlinklabs.io/synthetic-test"
+	PushgatewayURLEnv  = "PUSHGATEWAY_URL"
+	testsMountPath     = "/app/tests"
 )
 
 var DefaultCommand = []string{"npx", "playwright", "test"}
@@ -64,14 +66,14 @@ func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
 			Name:      test.Name,
 			Namespace: test.Namespace,
 			Labels: map[string]string{
-				"downlinklabs.io/synthetic-test": test.Name,
+				SyntheticTestLabel: test.Name,
 			},
 		},
 		Spec: wfv1.CronWorkflowSpec{
 			Schedules: []string{test.Spec.Schedule},
 			WorkflowMetadata: &metav1.ObjectMeta{
 				Labels: map[string]string{
-					"downlinklabs.io/synthetic-test": test.Name,
+					SyntheticTestLabel: test.Name,
 				},
 			},
 			WorkflowSpec: workflowSpec,
@@ -93,7 +95,7 @@ func (b *DefaultWorkflowBuilder) BuildWorkflow(
 			Name:      test.Name,
 			Namespace: test.Namespace,
 			Labels: map[string]string{
-				"downlinklabs.io/synthetic-test": test.Name,
+				SyntheticTestLabel: test.Name,
 			},
 		},
 		Spec: workflowSpec,
@@ -110,13 +112,13 @@ func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *downlinkv1alpha1.Synthe
 	if b.PushgatewayURL != "" {
 		hasPushgatewayURL := false
 		for _, env := range container.Env {
-			if env.Name == "PUSHGATEWAY_URL" {
+			if env.Name == PushgatewayURLEnv {
 				hasPushgatewayURL = true
 				break
 			}
 		}
 		if !hasPushgatewayURL {
-			container.Env = append([]corev1.EnvVar{{Name: "PUSHGATEWAY_URL", Value: b.PushgatewayURL}}, container.Env...)
+			container.Env = append([]corev1.EnvVar{{Name: PushgatewayURLEnv, Value: b.PushgatewayURL}}, container.Env...)
 		}
 	}
 	if len(container.Command) == 0 {

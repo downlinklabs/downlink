@@ -9,7 +9,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	sigsyaml "sigs.k8s.io/yaml"
 
@@ -35,34 +34,21 @@ var _ = Describe("SyntheticTest inline compatibility", func() {
 	})
 
 	It("rejects an empty inline source", func() {
-		u := &unstructured.Unstructured{Object: map[string]interface{}{
-			"apiVersion": "downlinklabs.io/v1alpha1",
-			"kind":       "SyntheticTest",
-			"metadata":   map[string]interface{}{"name": "compat-empty-inline", "namespace": "default"},
-			"spec": map[string]interface{}{
-				"schedule": "*/5 * * * *",
-				"source":   map[string]interface{}{"inline": ""},
-			},
-		}}
+		u := newUnstructuredSyntheticTest("compat-empty-inline", map[string]interface{}{"inline": ""})
 		err := k8sClient.Create(ctx, u)
 		Expect(apierrors.IsInvalid(err)).To(BeTrue(), "expected Invalid, got %v", err)
 		Expect(err.Error()).To(ContainSubstring("spec.source.inline"))
 	})
 
 	It("rejects a SyntheticTest with no source", func() {
-		u := &unstructured.Unstructured{Object: map[string]interface{}{
-			"apiVersion": "downlinklabs.io/v1alpha1",
-			"kind":       "SyntheticTest",
-			"metadata":   map[string]interface{}{"name": "compat-no-source", "namespace": "default"},
-			"spec":       map[string]interface{}{"schedule": "*/5 * * * *"},
-		}}
+		u := newUnstructuredSyntheticTest("compat-no-source", nil)
 		err := k8sClient.Create(ctx, u)
 		Expect(apierrors.IsInvalid(err)).To(BeTrue(), "expected Invalid, got %v", err)
 		Expect(err.Error()).To(ContainSubstring("spec.source"))
 	})
 
 	It("builds the same CronWorkflow spec for an inline source as before the source union", func() {
-		builder := &DefaultWorkflowBuilder{RunnerImage: "test-runner:v1", PushgatewayURL: "http://pushgateway:9091"}
+		builder := &DefaultWorkflowBuilder{RunnerImage: "test-runner:v1", PushgatewayURL: testPushgatewayURL}
 		st := newSyntheticTest("golden-inline", downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline})
 
 		cw, err := builder.BuildCronWorkflow(ctx, st)

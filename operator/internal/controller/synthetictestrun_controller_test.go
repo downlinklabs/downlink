@@ -32,6 +32,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	"github.com/downlinklabs/downlink/operator/internal/monitoring"
+	builderpkg "github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
 func sampleCount(mfs []*dto.MetricFamily, name string) uint64 {
@@ -80,7 +82,7 @@ func newTestRegistry() (*prometheus.Registry, *prometheus.HistogramVec) {
 		Name:    "synthetic_test_duration_seconds",
 		Help:    "End-to-end duration of synthetic test runs in seconds",
 		Buckets: []float64{1, 5, 10, 30, 60, 120, 300},
-	}, []string{"test_name", "test_suite", "status", "environment"})
+	}, monitoring.ProbeLabelNames)
 	reg.MustRegister(h)
 	return reg, h
 }
@@ -89,9 +91,9 @@ func makeCompletedWorkflow(name, testName string, phase wfv1.WorkflowPhase, fini
 	wf := &wfv1.Workflow{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
-			Namespace: "default",
+			Namespace: testNamespace,
 			Labels: map[string]string{
-				"downlinklabs.io/synthetic-test": testName,
+				builderpkg.SyntheticTestLabel: testName,
 			},
 		},
 		Status: wfv1.WorkflowStatus{
@@ -173,7 +175,7 @@ var _ = Describe("SyntheticTestRun Controller", func() {
 
 		typeNamespacedName := types.NamespacedName{
 			Name:      resourceName,
-			Namespace: "default", // TODO(user):Modify as needed
+			Namespace: testNamespace,
 		}
 		synthetictestrun := &downlinkv1alpha1.SyntheticTestRun{}
 
@@ -184,7 +186,7 @@ var _ = Describe("SyntheticTestRun Controller", func() {
 				resource := &downlinkv1alpha1.SyntheticTestRun{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
-						Namespace: "default",
+						Namespace: testNamespace,
 					},
 					// TODO(user): Specify other spec details if needed.
 				}
@@ -220,7 +222,7 @@ var _ = Describe("SyntheticTestRun Controller", func() {
 
 var _ = Describe("SyntheticTestRun histogram emission", func() {
 	ctx := context.Background()
-	const ns = "default"
+	const ns = testNamespace
 
 	// T005: Succeeded workflow → 1 sample under status="passed"
 	Context("when a Succeeded workflow completes", func() {
@@ -231,8 +233,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
 				Spec: downlinkv1alpha1.SyntheticTestSpec{
-					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Schedule: testSchedule, Entrypoint: testEntrypoint,
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -272,7 +274,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, map[string]string{"status": "passed"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{monitoring.LabelStatus: "passed"})).To(Equal(uint64(1)))
 		})
 	})
 
@@ -285,8 +287,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
 				Spec: downlinkv1alpha1.SyntheticTestSpec{
-					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Schedule: testSchedule, Entrypoint: testEntrypoint,
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -326,8 +328,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, map[string]string{"status": "failed"})).To(Equal(uint64(1)))
-			Expect(sampleCountForLabels(mfs, map[string]string{"status": "passed"})).To(Equal(uint64(0)))
+			Expect(sampleCountForLabels(mfs, map[string]string{monitoring.LabelStatus: "failed"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{monitoring.LabelStatus: "passed"})).To(Equal(uint64(0)))
 		})
 	})
 
@@ -340,8 +342,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
 				Spec: downlinkv1alpha1.SyntheticTestSpec{
-					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Schedule: testSchedule, Entrypoint: testEntrypoint,
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -405,8 +407,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 					Labels: map[string]string{"downlinklabs.io/environment": "production"},
 				},
 				Spec: downlinkv1alpha1.SyntheticTestSpec{
-					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Schedule: testSchedule, Entrypoint: testEntrypoint,
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -446,7 +448,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, map[string]string{"environment": "production"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{monitoring.LabelEnvironment: "production"})).To(Equal(uint64(1)))
 		})
 	})
 
@@ -459,8 +461,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
 				Spec: downlinkv1alpha1.SyntheticTestSpec{
-					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Schedule: testSchedule, Entrypoint: testEntrypoint,
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -500,7 +502,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, map[string]string{"environment": "unknown"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{monitoring.LabelEnvironment: "unknown"})).To(Equal(uint64(1)))
 		})
 	})
 
@@ -516,8 +518,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 					Labels: map[string]string{"downlinklabs.io/test-suite": "checkout-flows"},
 				},
 				Spec: downlinkv1alpha1.SyntheticTestSpec{
-					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Schedule: testSchedule, Entrypoint: testEntrypoint,
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -557,7 +559,7 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 
 			mfs, err := reg.Gather()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(sampleCountForLabels(mfs, map[string]string{"test_suite": "checkout-flows"})).To(Equal(uint64(1)))
+			Expect(sampleCountForLabels(mfs, map[string]string{monitoring.LabelTestSuite: "checkout-flows"})).To(Equal(uint64(1)))
 		})
 	})
 
@@ -570,8 +572,8 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
 				Spec: downlinkv1alpha1.SyntheticTestSpec{
-					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Schedule: testSchedule, Entrypoint: testEntrypoint,
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())

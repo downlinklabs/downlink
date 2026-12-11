@@ -50,10 +50,7 @@ func buildFakeScheme() *runtime.Scheme {
 }
 
 var _ = Describe("SyntheticTest Controller (fake builder)", func() {
-	const (
-		testName      = "test-synthetic"
-		testNamespace = "default"
-	)
+	const testName = "test-synthetic"
 
 	var (
 		testScheme *runtime.Scheme
@@ -73,9 +70,9 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 				UID:       types.UID("test-uid-1234"),
 			},
 			Spec: downlinkv1alpha1.SyntheticTestSpec{
-				Schedule:           "*/5 * * * *",
+				Schedule:           testSchedule,
 				ServiceAccountName: &sa,
-				Entrypoint:         "run",
+				Entrypoint:         testEntrypoint,
 				Source: downlinkv1alpha1.SyntheticTestSource{
 					Inline: "import { test } from '@playwright/test'",
 				},
@@ -90,7 +87,7 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 				Namespace: testNamespace,
 			},
 			Spec: wfv1.CronWorkflowSpec{
-				Schedules: []string{"*/5 * * * *"},
+				Schedules: []string{testSchedule},
 			},
 		}
 	}

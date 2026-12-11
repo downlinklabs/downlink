@@ -22,18 +22,18 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 	)
 
 	BeforeEach(func() {
-		builder = &DefaultWorkflowBuilder{RunnerImage: "test-runner:latest", PushgatewayURL: "http://pushgateway:9091"}
+		builder = &DefaultWorkflowBuilder{RunnerImage: "test-runner:latest", PushgatewayURL: testPushgatewayURL}
 		sa = "test-sa"
 		test = &downlinkv1alpha1.SyntheticTest{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "my-synthetic",
-				Namespace: "default",
+				Namespace: testNamespace,
 				UID:       types.UID("uid-abc"),
 			},
 			Spec: downlinkv1alpha1.SyntheticTestSpec{
 				Schedule:           "*/10 * * * *",
 				ServiceAccountName: &sa,
-				Entrypoint:         "run",
+				Entrypoint:         testEntrypoint,
 				Source: downlinkv1alpha1.SyntheticTestSource{
 					Inline: "import { test } from '@playwright/test'",
 				},
@@ -96,25 +96,25 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 			Expect(err).NotTo(HaveOccurred())
 			c := wf.Spec.Templates[0].Container
 			Expect(c.Env).To(ContainElement(
-				corev1.EnvVar{Name: "PUSHGATEWAY_URL", Value: "http://pushgateway:9091"},
+				corev1.EnvVar{Name: builderpkg.PushgatewayURLEnv, Value: testPushgatewayURL},
 			))
 		})
 
 		It("does not overwrite a CR-level PUSHGATEWAY_URL with the builder default", func() {
 			test.Spec.Container.Env = []corev1.EnvVar{
-				{Name: "PUSHGATEWAY_URL", Value: "http://cr-override:9091"},
+				{Name: builderpkg.PushgatewayURLEnv, Value: "http://cr-override:9091"},
 			}
 			wf, err := builder.BuildWorkflow(context.Background(), test)
 			Expect(err).NotTo(HaveOccurred())
 			count := 0
 			for _, env := range wf.Spec.Templates[0].Container.Env {
-				if env.Name == "PUSHGATEWAY_URL" {
+				if env.Name == builderpkg.PushgatewayURLEnv {
 					count++
 				}
 			}
 			Expect(count).To(Equal(1))
 			Expect(wf.Spec.Templates[0].Container.Env[0]).To(Equal(
-				corev1.EnvVar{Name: "PUSHGATEWAY_URL", Value: "http://cr-override:9091"},
+				corev1.EnvVar{Name: builderpkg.PushgatewayURLEnv, Value: "http://cr-override:9091"},
 			))
 		})
 
@@ -146,7 +146,7 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 		})
 
 		It("returns ErrUnsupportedSource for a source type it cannot run", func() {
-			test.Spec.Source = downlinkv1alpha1.SyntheticTestSource{Git: &downlinkv1alpha1.GitSource{URL: "https://example.com/r.git"}}
+			test.Spec.Source = downlinkv1alpha1.SyntheticTestSource{Git: &downlinkv1alpha1.GitSource{URL: testGitURL}}
 			_, err := builder.BuildCronWorkflow(context.Background(), test)
 			Expect(err).To(MatchError(builderpkg.ErrUnsupportedSource))
 			Expect(err.Error()).To(ContainSubstring(`"git"`))

@@ -20,7 +20,7 @@ var _ = Describe("SyntheticTest source credentials", func() {
 		err := k8sClient.Create(ctx, newSyntheticTest("creds-bucket-both", downlinkv1alpha1.SyntheticTestSource{
 			Bucket: &downlinkv1alpha1.BucketSource{
 				Provider:           "s3",
-				URL:                "s3://acme/",
+				URL:                testBucketURL,
 				ServiceAccountName: "reader",
 				SecretRef:          &corev1.LocalObjectReference{Name: "s"},
 			},
@@ -31,7 +31,7 @@ var _ = Describe("SyntheticTest source credentials", func() {
 
 	It("accepts a bucket source with only a ServiceAccount", func() {
 		st := newSyntheticTest("creds-bucket-sa", downlinkv1alpha1.SyntheticTestSource{
-			Bucket: &downlinkv1alpha1.BucketSource{Provider: "s3", URL: "s3://acme/", ServiceAccountName: "reader"},
+			Bucket: &downlinkv1alpha1.BucketSource{Provider: "s3", URL: testBucketURL, ServiceAccountName: "reader"},
 		})
 		Expect(k8sClient.Create(ctx, st)).To(Succeed())
 		DeferCleanup(k8sClient.Delete, ctx, st)
@@ -40,7 +40,7 @@ var _ = Describe("SyntheticTest source credentials", func() {
 	It("stores only the name of a git Secret reference", func() {
 		st := newSyntheticTest("creds-git-secret", downlinkv1alpha1.SyntheticTestSource{
 			Git: &downlinkv1alpha1.GitSource{
-				URL:       "https://example.com/r.git",
+				URL:       testGitURL,
 				SecretRef: &corev1.LocalObjectReference{Name: "git-creds"},
 			},
 		})
@@ -61,11 +61,11 @@ var _ = Describe("SyntheticTest source credentials", func() {
 		},
 		Entry("git secretRef", "creds-empty-git",
 			downlinkv1alpha1.SyntheticTestSource{Git: &downlinkv1alpha1.GitSource{
-				URL: "https://example.com/r.git", SecretRef: &corev1.LocalObjectReference{},
+				URL: testGitURL, SecretRef: &corev1.LocalObjectReference{},
 			}}, "spec.source.git.secretRef"),
 		Entry("bucket secretRef", "creds-empty-bucket",
 			downlinkv1alpha1.SyntheticTestSource{Bucket: &downlinkv1alpha1.BucketSource{
-				Provider: "s3", URL: "s3://acme/", SecretRef: &corev1.LocalObjectReference{},
+				Provider: "s3", URL: testBucketURL, SecretRef: &corev1.LocalObjectReference{},
 			}}, "spec.source.bucket.secretRef"),
 		Entry("oci pullSecrets", "creds-empty-oci",
 			downlinkv1alpha1.SyntheticTestSource{OCI: &downlinkv1alpha1.OCISource{
