@@ -18,10 +18,12 @@ package controller
 
 import (
 	"context"
+	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	sigsyaml "sigs.k8s.io/yaml"
@@ -59,6 +61,11 @@ func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	syntheticTest := &gridv1alpha1.SyntheticTest{}
 	if err := r.Get(ctx, req.NamespacedName, syntheticTest); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+
+	supported, err := r.reconcileSourceSupport(ctx, syntheticTest)
+	if err != nil || !supported {
+		return ctrl.Result{}, err
 	}
 
 	configMapName := syntheticTest.Name + "-config"
@@ -187,6 +194,44 @@ func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 
 	_ = log
 	return ctrl.Result{}, nil
+}
+
+var supportedSourceTypes = map[gridv1alpha1.SourceType]bool{
+	gridv1alpha1.SourceTypeInline: true,
+}
+
+func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, test *gridv1alpha1.SyntheticTest) (bool, error) {
+	sourceType := test.Spec.Source.Type()
+	supported := supportedSourceTypes[sourceType]
+
+	condition := metav1.Condition{
+		Type:               gridv1alpha1.ConditionSourceSupported,
+		ObservedGeneration: test.Generation,
+		Status:             metav1.ConditionTrue,
+		Reason:             gridv1alpha1.ReasonSupported,
+		Message:            fmt.Sprintf("source type %q is supported", sourceType),
+	}
+	if !supported {
+		condition.Status = metav1.ConditionFalse
+		condition.Reason = gridv1alpha1.ReasonUnsupportedSourceType
+		condition.Message = fmt.Sprintf("source type %q is not supported by this operator version", sourceType)
+	}
+
+	patch := client.MergeFrom(test.DeepCopy())
+	if meta.SetStatusCondition(&test.Status.Conditions, condition) {
+		if err := r.Status().Patch(ctx, test, patch); err != nil {
+			return false, err
+		}
+	}
+
+	if !supported {
+		staleSchedule := &wfv1.CronWorkflow{ObjectMeta: metav1.ObjectMeta{Name: test.Name, Namespace: test.Namespace}}
+		if err := r.Delete(ctx, staleSchedule); client.IgnoreNotFound(err) != nil {
+			return false, err
+		}
+	}
+
+	return supported, nil
 }
 
 // artifactRepoS3 is the schema for the s3 section of an Argo artifact repository ConfigMap entry.

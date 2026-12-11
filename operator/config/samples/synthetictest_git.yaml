@@ -1,0 +1,18 @@
+apiVersion: downlinklabs.io/v1alpha1
+kind: SyntheticTest
+metadata:
+  labels:
+    app.kubernetes.io/name: synthetics-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: git-synthetic
+  namespace: downlink
+spec:
+  schedule: "*/5 * * * *"
+  entrypoint: run
+  source:
+    git:
+      url: https://github.com/acme/synthetics.git
+      ref: main
+      path: checkout/
+      secretRef:
+        name: synthetics-git

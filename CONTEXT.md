@@ -25,12 +25,24 @@ _Avoid_: test container, playwright image
 ### Source models
 
 **Inline Source**:
-Test code embedded directly in `SyntheticTest.Spec.Source.Inline` as a string. Stored in etcd via a ConfigMap. Limited to a single file and ~1 MB. The only implemented source model; appropriate for onboarding and simple probes.
+Test code embedded directly in `SyntheticTest.Spec.Source.Inline` as a string. One member of the source union, and the only source type the operator can currently run. Stored in etcd via a ConfigMap. Limited to a single file and ~1 MB; appropriate for onboarding and simple probes.
 _Avoid_: embedded source, inline test
 
-**S3 Source** _(planned)_:
-A versioned test bundle stored in object storage, referenced by bucket and key in `SyntheticTest.Spec.Source.S3`. Downloaded by an init container at pod startup. Supports full multi-file suites and large test codebases.
-_Avoid_: bundle source, remote source
+**Git Source** _(schema only)_:
+Tests read from a git repository, declared in `SyntheticTest.Spec.Source.Git` by repository URL, ref (default `main`) and path. Reported as unsupported until the git fetcher ships.
+_Avoid_: repo source, remote source
+
+**Bucket Source** _(schema only)_:
+Tests read from object storage (`s3`, `gcs` or `azure`), declared in `SyntheticTest.Spec.Source.Bucket` by provider and URL, with workload identity or a Secret reference for credentials. Supersedes the earlier planned S3 Source. Reported as unsupported until the bucket fetcher ships.
+_Avoid_: S3 source, bundle source, remote source
+
+**OCI Source** _(schema only)_:
+Tests read from an OCI artifact in a container registry, declared in `SyntheticTest.Spec.Source.OCI` by artifact reference. Reported as unsupported until the OCI fetcher ships.
+_Avoid_: image source, registry source
+
+**Source Contract**:
+What every source type must do: place the tests in the runner's test directory, report the revision it placed, and finish successfully or with a classified fetch error. Defined in ADR 0011.
+_Avoid_: fetcher interface, loader
 
 ### Execution
 

@@ -1,0 +1,16 @@
+apiVersion: downlinklabs.io/v1alpha1
+kind: SyntheticTest
+metadata:
+  labels:
+    app.kubernetes.io/name: synthetics-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: oci-synthetic
+  namespace: downlink
+spec:
+  schedule: "*/5 * * * *"
+  entrypoint: run
+  source:
+    oci:
+      ref: ghcr.io/acme/checkout-tests:v1.4.2
+      pullSecrets:
+        - name: ghcr-pull

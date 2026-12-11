@@ -4,7 +4,7 @@ Date: 2026-10-21
 
 ## Status
 
-Accepted
+Accepted. Amended by [0011](0011-synthetictest-source-union.md): the reserved `source.s3` is superseded by `source.bucket` with `provider: s3`.
 
 ## Context
 

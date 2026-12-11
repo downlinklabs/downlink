@@ -99,6 +99,7 @@ var _ = Describe("SyntheticTest Controller (fake builder)", func() {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(testScheme).
 			WithObjects(syntheticTest).
+			WithStatusSubresource(syntheticTest).
 			Build()
 		return &SyntheticTestReconciler{
 			Client:          fakeClient,

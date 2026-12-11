@@ -1,0 +1,54 @@
+package controller
+
+import (
+	"context"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+)
+
+var _ = Describe("SyntheticTest source credentials", func() {
+	ctx := context.Background()
+
+	It("rejects a bucket source with both a ServiceAccount and a Secret", func() {
+		err := k8sClient.Create(ctx, newSyntheticTest("creds-bucket-both", gridv1alpha1.SyntheticTestSource{
+			Bucket: &gridv1alpha1.BucketSource{
+				Provider:           "s3",
+				URL:                "s3://acme/",
+				ServiceAccountName: "reader",
+				SecretRef:          &corev1.LocalObjectReference{Name: "s"},
+			},
+		}))
+		Expect(apierrors.IsInvalid(err)).To(BeTrue(), "expected Invalid, got %v", err)
+		Expect(err.Error()).To(ContainSubstring("set at most one of serviceAccountName, secretRef"))
+	})
+
+	It("accepts a bucket source with only a ServiceAccount", func() {
+		st := newSyntheticTest("creds-bucket-sa", gridv1alpha1.SyntheticTestSource{
+			Bucket: &gridv1alpha1.BucketSource{Provider: "s3", URL: "s3://acme/", ServiceAccountName: "reader"},
+		})
+		Expect(k8sClient.Create(ctx, st)).To(Succeed())
+		DeferCleanup(k8sClient.Delete, ctx, st)
+	})
+
+	It("stores only the name of a git Secret reference", func() {
+		st := newSyntheticTest("creds-git-secret", gridv1alpha1.SyntheticTestSource{
+			Git: &gridv1alpha1.GitSource{
+				URL:       "https://example.com/r.git",
+				SecretRef: &corev1.LocalObjectReference{Name: "git-creds"},
+			},
+		})
+		Expect(k8sClient.Create(ctx, st)).To(Succeed())
+		DeferCleanup(k8sClient.Delete, ctx, st)
+
+		stored := &gridv1alpha1.SyntheticTest{}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(st), stored)).To(Succeed())
+		Expect(stored.Spec.Source.Git.SecretRef).To(Equal(&corev1.LocalObjectReference{Name: "git-creds"}))
+	})
+})
