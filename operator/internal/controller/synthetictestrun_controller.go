@@ -32,7 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
 // +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictests,verbs=get;list;watch
@@ -62,18 +62,18 @@ func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 	testName := workflow.Labels["downlinklabs.io/synthetic-test"]
 
-	syntheticTest := &gridv1alpha1.SyntheticTest{}
+	syntheticTest := &downlinkv1alpha1.SyntheticTest{}
 	if err := r.Get(ctx, types.NamespacedName{Name: testName, Namespace: workflow.Namespace}, syntheticTest); err != nil {
 		// If the SyntheticTest is gone, nothing to own — skip silently
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	run := &gridv1alpha1.SyntheticTestRun{
+	run := &downlinkv1alpha1.SyntheticTestRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      workflow.Name,
 			Namespace: workflow.Namespace,
 		},
-		Spec: gridv1alpha1.SyntheticTestRunSpec{
+		Spec: downlinkv1alpha1.SyntheticTestRunSpec{
 			Name:         testName,
 			WorkflowName: workflow.Name,
 			StartedAt:    &workflow.Status.StartedAt,
@@ -168,7 +168,7 @@ func artifactURL(workflow *wfv1.Workflow) string {
 	return ""
 }
 
-func (r *SyntheticTestRunReconciler) observeProbeMetric(ctx context.Context, run *gridv1alpha1.SyntheticTestRun, testName, testSuite, status, environment string) error {
+func (r *SyntheticTestRunReconciler) observeProbeMetric(ctx context.Context, run *downlinkv1alpha1.SyntheticTestRun, testName, testSuite, status, environment string) error {
 	if run.Annotations["downlinklabs.io/probe-metric-observed"] == "true" {
 		return nil
 	}

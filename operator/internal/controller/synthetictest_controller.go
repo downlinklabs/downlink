@@ -34,7 +34,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	"github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
@@ -58,7 +58,7 @@ type SyntheticTestReconciler struct {
 func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
-	syntheticTest := &gridv1alpha1.SyntheticTest{}
+	syntheticTest := &downlinkv1alpha1.SyntheticTest{}
 	if err := r.Get(ctx, req.NamespacedName, syntheticTest); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
@@ -196,24 +196,24 @@ func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	return ctrl.Result{}, nil
 }
 
-var supportedSourceTypes = map[gridv1alpha1.SourceType]bool{
-	gridv1alpha1.SourceTypeInline: true,
+var supportedSourceTypes = map[downlinkv1alpha1.SourceType]bool{
+	downlinkv1alpha1.SourceTypeInline: true,
 }
 
-func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, test *gridv1alpha1.SyntheticTest) (bool, error) {
+func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) (bool, error) {
 	sourceType := test.Spec.Source.Type()
 	supported := supportedSourceTypes[sourceType]
 
 	condition := metav1.Condition{
-		Type:               gridv1alpha1.ConditionSourceSupported,
+		Type:               downlinkv1alpha1.ConditionSourceSupported,
 		ObservedGeneration: test.Generation,
 		Status:             metav1.ConditionTrue,
-		Reason:             gridv1alpha1.ReasonSupported,
+		Reason:             downlinkv1alpha1.ReasonSupported,
 		Message:            fmt.Sprintf("source type %q is supported", sourceType),
 	}
 	if !supported {
 		condition.Status = metav1.ConditionFalse
-		condition.Reason = gridv1alpha1.ReasonUnsupportedSourceType
+		condition.Reason = downlinkv1alpha1.ReasonUnsupportedSourceType
 		condition.Message = fmt.Sprintf("source type %q is not supported by this operator version", sourceType)
 	}
 
@@ -254,7 +254,7 @@ type artifactRepoConfig struct {
 	S3 artifactRepoS3 `json:"s3"`
 }
 
-func (r *SyntheticTestReconciler) reconcileArtifactRepository(ctx context.Context, test *gridv1alpha1.SyntheticTest) error {
+func (r *SyntheticTestReconciler) reconcileArtifactRepository(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) error {
 	log := logf.FromContext(ctx)
 	storage := test.Spec.ArtifactStorage
 	if storage == nil || !storage.Enabled {
@@ -288,7 +288,7 @@ func (r *SyntheticTestReconciler) reconcileArtifactRepository(ctx context.Contex
 	return err
 }
 
-func buildArtifactRepositoryYAML(storage *gridv1alpha1.ArtifactStorageSpec) (string, error) {
+func buildArtifactRepositoryYAML(storage *downlinkv1alpha1.ArtifactStorageSpec) (string, error) {
 	const keyFormat = `{{workflow.name}}/playwright-report`
 
 	s3 := artifactRepoS3{
@@ -316,7 +316,7 @@ func buildArtifactRepositoryYAML(storage *gridv1alpha1.ArtifactStorageSpec) (str
 
 func (r *SyntheticTestReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&gridv1alpha1.SyntheticTest{}).
+		For(&downlinkv1alpha1.SyntheticTest{}).
 		Named("synthetictest").
 		Complete(r)
 }

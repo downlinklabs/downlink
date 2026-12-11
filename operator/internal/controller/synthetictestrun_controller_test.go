@@ -31,7 +31,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
 func sampleCount(mfs []*dto.MetricFamily, name string) uint64 {
@@ -175,13 +175,13 @@ var _ = Describe("SyntheticTestRun Controller", func() {
 			Name:      resourceName,
 			Namespace: "default", // TODO(user):Modify as needed
 		}
-		synthetictestrun := &gridv1alpha1.SyntheticTestRun{}
+		synthetictestrun := &downlinkv1alpha1.SyntheticTestRun{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind SyntheticTestRun")
 			err := k8sClient.Get(ctx, typeNamespacedName, synthetictestrun)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &gridv1alpha1.SyntheticTestRun{
+				resource := &downlinkv1alpha1.SyntheticTestRun{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
@@ -194,7 +194,7 @@ var _ = Describe("SyntheticTestRun Controller", func() {
 
 		AfterEach(func() {
 			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &gridv1alpha1.SyntheticTestRun{}
+			resource := &downlinkv1alpha1.SyntheticTestRun{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -228,11 +228,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 		const wfName = "probe-metric-t005-run"
 
 		BeforeEach(func() {
-			st := &gridv1alpha1.SyntheticTest{
+			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
-				Spec: gridv1alpha1.SyntheticTestSpec{
+				Spec: downlinkv1alpha1.SyntheticTestSpec{
 					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -253,11 +253,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
 				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
 			}
-			run := &gridv1alpha1.SyntheticTestRun{}
+			run := &downlinkv1alpha1.SyntheticTestRun{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
 				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
 			}
-			st := &gridv1alpha1.SyntheticTest{}
+			st := &downlinkv1alpha1.SyntheticTest{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
 				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
 			}
@@ -282,11 +282,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 		const wfName = "probe-metric-t006-run"
 
 		BeforeEach(func() {
-			st := &gridv1alpha1.SyntheticTest{
+			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
-				Spec: gridv1alpha1.SyntheticTestSpec{
+				Spec: downlinkv1alpha1.SyntheticTestSpec{
 					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -307,11 +307,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
 				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
 			}
-			run := &gridv1alpha1.SyntheticTestRun{}
+			run := &downlinkv1alpha1.SyntheticTestRun{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
 				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
 			}
-			st := &gridv1alpha1.SyntheticTest{}
+			st := &downlinkv1alpha1.SyntheticTest{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
 				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
 			}
@@ -337,11 +337,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 		const wfName = "probe-metric-t007-run"
 
 		BeforeEach(func() {
-			st := &gridv1alpha1.SyntheticTest{
+			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
-				Spec: gridv1alpha1.SyntheticTestSpec{
+				Spec: downlinkv1alpha1.SyntheticTestSpec{
 					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -362,11 +362,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
 				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
 			}
-			run := &gridv1alpha1.SyntheticTestRun{}
+			run := &downlinkv1alpha1.SyntheticTestRun{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
 				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
 			}
-			st := &gridv1alpha1.SyntheticTest{}
+			st := &downlinkv1alpha1.SyntheticTest{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
 				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
 			}
@@ -399,14 +399,14 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 		const wfName = "probe-metric-t012-run"
 
 		BeforeEach(func() {
-			st := &gridv1alpha1.SyntheticTest{
+			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: stName, Namespace: ns,
 					Labels: map[string]string{"downlinklabs.io/environment": "production"},
 				},
-				Spec: gridv1alpha1.SyntheticTestSpec{
+				Spec: downlinkv1alpha1.SyntheticTestSpec{
 					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -427,11 +427,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
 				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
 			}
-			run := &gridv1alpha1.SyntheticTestRun{}
+			run := &downlinkv1alpha1.SyntheticTestRun{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
 				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
 			}
-			st := &gridv1alpha1.SyntheticTest{}
+			st := &downlinkv1alpha1.SyntheticTest{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
 				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
 			}
@@ -456,11 +456,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 		const wfName = "probe-metric-t013-run"
 
 		BeforeEach(func() {
-			st := &gridv1alpha1.SyntheticTest{
+			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
-				Spec: gridv1alpha1.SyntheticTestSpec{
+				Spec: downlinkv1alpha1.SyntheticTestSpec{
 					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -481,11 +481,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
 				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
 			}
-			run := &gridv1alpha1.SyntheticTestRun{}
+			run := &downlinkv1alpha1.SyntheticTestRun{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
 				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
 			}
-			st := &gridv1alpha1.SyntheticTest{}
+			st := &downlinkv1alpha1.SyntheticTest{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
 				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
 			}
@@ -510,14 +510,14 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 		const wfName = "probe-metric-t014-run"
 
 		BeforeEach(func() {
-			st := &gridv1alpha1.SyntheticTest{
+			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: stName, Namespace: ns,
 					Labels: map[string]string{"downlinklabs.io/test-suite": "checkout-flows"},
 				},
-				Spec: gridv1alpha1.SyntheticTestSpec{
+				Spec: downlinkv1alpha1.SyntheticTestSpec{
 					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -538,11 +538,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
 				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
 			}
-			run := &gridv1alpha1.SyntheticTestRun{}
+			run := &downlinkv1alpha1.SyntheticTestRun{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
 				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
 			}
-			st := &gridv1alpha1.SyntheticTest{}
+			st := &downlinkv1alpha1.SyntheticTest{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
 				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
 			}
@@ -567,11 +567,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 		const wfName = "probe-metric-t008-run"
 
 		BeforeEach(func() {
-			st := &gridv1alpha1.SyntheticTest{
+			st := &downlinkv1alpha1.SyntheticTest{
 				ObjectMeta: metav1.ObjectMeta{Name: stName, Namespace: ns},
-				Spec: gridv1alpha1.SyntheticTestSpec{
+				Spec: downlinkv1alpha1.SyntheticTestSpec{
 					Schedule: "*/5 * * * *", Entrypoint: "run",
-					Source: gridv1alpha1.SyntheticTestSource{Inline: "test()"},
+					Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test()"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, st)).To(Succeed())
@@ -592,11 +592,11 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, wf); err == nil {
 				Expect(k8sClient.Delete(ctx, wf)).To(Succeed())
 			}
-			run := &gridv1alpha1.SyntheticTestRun{}
+			run := &downlinkv1alpha1.SyntheticTestRun{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: wfName, Namespace: ns}, run); err == nil {
 				Expect(k8sClient.Delete(ctx, run)).To(Succeed())
 			}
-			st := &gridv1alpha1.SyntheticTest{}
+			st := &downlinkv1alpha1.SyntheticTest{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: stName, Namespace: ns}, st); err == nil {
 				Expect(k8sClient.Delete(ctx, st)).To(Succeed())
 			}

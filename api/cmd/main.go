@@ -17,7 +17,7 @@ import (
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	"github.com/downlinklabs/downlink/api/internal/httpapi"
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	"github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
@@ -29,7 +29,7 @@ var (
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(wfv1.AddToScheme(scheme))
-	utilruntime.Must(gridv1alpha1.AddToScheme(scheme))
+	utilruntime.Must(downlinkv1alpha1.AddToScheme(scheme))
 }
 
 func main() {
@@ -68,10 +68,10 @@ func main() {
 	// use MatchingFields for efficient cache-backed queries.
 	if err := mgr.GetFieldIndexer().IndexField(
 		context.Background(),
-		&gridv1alpha1.SyntheticTestRun{},
+		&downlinkv1alpha1.SyntheticTestRun{},
 		"spec.name",
 		func(obj client.Object) []string {
-			run, ok := obj.(*gridv1alpha1.SyntheticTestRun)
+			run, ok := obj.(*downlinkv1alpha1.SyntheticTestRun)
 			if !ok {
 				return nil
 			}

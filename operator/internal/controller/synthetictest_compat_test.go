@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	sigsyaml "sigs.k8s.io/yaml"
 
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
 const inlineGoldenPath = "testdata/golden/inline_cronworkflow.yaml"
@@ -22,11 +22,11 @@ var _ = Describe("SyntheticTest inline compatibility", func() {
 	ctx := context.Background()
 
 	It("stores an inline source unchanged", func() {
-		st := newSyntheticTest("compat-inline", gridv1alpha1.SyntheticTestSource{Inline: sampleInline})
+		st := newSyntheticTest("compat-inline", downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline})
 		Expect(k8sClient.Create(ctx, st)).To(Succeed())
 		DeferCleanup(k8sClient.Delete, ctx, st)
 
-		stored := &gridv1alpha1.SyntheticTest{}
+		stored := &downlinkv1alpha1.SyntheticTest{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(st), stored)).To(Succeed())
 		Expect(stored.Spec.Source.Inline).To(Equal(sampleInline))
 		Expect(stored.Spec.Source.Git).To(BeNil())
@@ -63,7 +63,7 @@ var _ = Describe("SyntheticTest inline compatibility", func() {
 
 	It("builds the same CronWorkflow spec for an inline source as before the source union", func() {
 		builder := &DefaultWorkflowBuilder{RunnerImage: "test-runner:v1", PushgatewayURL: "http://pushgateway:9091"}
-		st := newSyntheticTest("golden-inline", gridv1alpha1.SyntheticTestSource{Inline: sampleInline})
+		st := newSyntheticTest("golden-inline", downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline})
 
 		cw, err := builder.BuildCronWorkflow(ctx, st)
 		Expect(err).NotTo(HaveOccurred())

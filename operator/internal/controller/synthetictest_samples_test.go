@@ -10,7 +10,7 @@ import (
 
 	sigsyaml "sigs.k8s.io/yaml"
 
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
 var _ = Describe("SyntheticTest samples", func() {
@@ -21,7 +21,7 @@ var _ = Describe("SyntheticTest samples", func() {
 			raw, err := os.ReadFile(filepath.Join("..", "..", "config", "samples", file))
 			Expect(err).NotTo(HaveOccurred())
 
-			st := &gridv1alpha1.SyntheticTest{}
+			st := &downlinkv1alpha1.SyntheticTest{}
 			Expect(sigsyaml.UnmarshalStrict(raw, st)).To(Succeed())
 			st.Namespace = "default"
 			st.Name = name

@@ -9,7 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
 const (
@@ -21,15 +21,15 @@ var DefaultCommand = []string{"npx", "playwright", "test"}
 
 var ErrUnsupportedSource = errors.New("source type cannot be run by this version")
 
-func requireRunnableSource(test *gridv1alpha1.SyntheticTest) error {
-	if sourceType := test.Spec.Source.Type(); sourceType != gridv1alpha1.SourceTypeInline {
+func requireRunnableSource(test *downlinkv1alpha1.SyntheticTest) error {
+	if sourceType := test.Spec.Source.Type(); sourceType != downlinkv1alpha1.SourceTypeInline {
 		return fmt.Errorf("SyntheticTest %s/%s: source type %q: %w",
 			test.Namespace, test.Name, sourceType, ErrUnsupportedSource)
 	}
 	return nil
 }
 
-func serviceAccountName(test *gridv1alpha1.SyntheticTest) string {
+func serviceAccountName(test *downlinkv1alpha1.SyntheticTest) string {
 	if test.Spec.ServiceAccountName != nil && *test.Spec.ServiceAccountName != "" {
 		return *test.Spec.ServiceAccountName
 	}
@@ -38,8 +38,8 @@ func serviceAccountName(test *gridv1alpha1.SyntheticTest) string {
 
 // Implementations must be safe to call concurrently on the same instance.
 type WorkflowBuilder interface {
-	BuildCronWorkflow(ctx context.Context, test *gridv1alpha1.SyntheticTest) (*wfv1.CronWorkflow, error)
-	BuildWorkflow(ctx context.Context, test *gridv1alpha1.SyntheticTest) (*wfv1.Workflow, error)
+	BuildCronWorkflow(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) (*wfv1.CronWorkflow, error)
+	BuildWorkflow(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) (*wfv1.Workflow, error)
 }
 
 type DefaultWorkflowBuilder struct {
@@ -48,7 +48,7 @@ type DefaultWorkflowBuilder struct {
 }
 
 func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
-	_ context.Context, test *gridv1alpha1.SyntheticTest,
+	_ context.Context, test *downlinkv1alpha1.SyntheticTest,
 ) (*wfv1.CronWorkflow, error) {
 	if err := requireRunnableSource(test); err != nil {
 		return nil, err
@@ -80,7 +80,7 @@ func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
 }
 
 func (b *DefaultWorkflowBuilder) BuildWorkflow(
-	_ context.Context, test *gridv1alpha1.SyntheticTest,
+	_ context.Context, test *downlinkv1alpha1.SyntheticTest,
 ) (*wfv1.Workflow, error) {
 	if err := requireRunnableSource(test); err != nil {
 		return nil, err
@@ -100,7 +100,7 @@ func (b *DefaultWorkflowBuilder) BuildWorkflow(
 	}, nil
 }
 
-func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *gridv1alpha1.SyntheticTest) wfv1.WorkflowSpec {
+func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *downlinkv1alpha1.SyntheticTest) wfv1.WorkflowSpec {
 	configMapName := test.Name + "-config"
 
 	container := test.Spec.Container

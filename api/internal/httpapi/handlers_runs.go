@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	"github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
@@ -86,7 +86,7 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	// builder.BuildWorkflow needs the full CRD struct, not the flattened Store view.
-	var syntheticTest gridv1alpha1.SyntheticTest
+	var syntheticTest downlinkv1alpha1.SyntheticTest
 	if err := h.client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &syntheticTest); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			writeError(w, http.StatusNotFound,
@@ -129,7 +129,7 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := metav1.NewTime(time.Now().UTC())
-	run := &gridv1alpha1.SyntheticTestRun{
+	run := &downlinkv1alpha1.SyntheticTestRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      workflow.Name,
 			Namespace: namespace,
@@ -137,7 +137,7 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 				"downlinklabs.io/synthetic-test": name,
 			},
 		},
-		Spec: gridv1alpha1.SyntheticTestRunSpec{
+		Spec: downlinkv1alpha1.SyntheticTestRunSpec{
 			Name:         name,
 			WorkflowName: workflow.Name,
 			StartedAt:    &now,

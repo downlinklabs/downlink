@@ -10,7 +10,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	builderpkg "github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
@@ -18,23 +18,23 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 	var (
 		builder *DefaultWorkflowBuilder
 		sa      string
-		test    *gridv1alpha1.SyntheticTest
+		test    *downlinkv1alpha1.SyntheticTest
 	)
 
 	BeforeEach(func() {
 		builder = &DefaultWorkflowBuilder{RunnerImage: "test-runner:latest", PushgatewayURL: "http://pushgateway:9091"}
 		sa = "test-sa"
-		test = &gridv1alpha1.SyntheticTest{
+		test = &downlinkv1alpha1.SyntheticTest{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "my-synthetic",
 				Namespace: "default",
 				UID:       types.UID("uid-abc"),
 			},
-			Spec: gridv1alpha1.SyntheticTestSpec{
+			Spec: downlinkv1alpha1.SyntheticTestSpec{
 				Schedule:           "*/10 * * * *",
 				ServiceAccountName: &sa,
 				Entrypoint:         "run",
-				Source: gridv1alpha1.SyntheticTestSource{
+				Source: downlinkv1alpha1.SyntheticTestSource{
 					Inline: "import { test } from '@playwright/test'",
 				},
 			},
@@ -146,7 +146,7 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 		})
 
 		It("returns ErrUnsupportedSource for a source type it cannot run", func() {
-			test.Spec.Source = gridv1alpha1.SyntheticTestSource{Git: &gridv1alpha1.GitSource{URL: "https://example.com/r.git"}}
+			test.Spec.Source = downlinkv1alpha1.SyntheticTestSource{Git: &downlinkv1alpha1.GitSource{URL: "https://example.com/r.git"}}
 			_, err := builder.BuildCronWorkflow(context.Background(), test)
 			Expect(err).To(MatchError(builderpkg.ErrUnsupportedSource))
 			Expect(err.Error()).To(ContainSubstring(`"git"`))
@@ -164,7 +164,7 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 
 		Context("artifact storage", func() {
 			It("sets ArtifactRepositoryRef when artifact storage is enabled", func() {
-				test.Spec.ArtifactStorage = &gridv1alpha1.ArtifactStorageSpec{
+				test.Spec.ArtifactStorage = &downlinkv1alpha1.ArtifactStorageSpec{
 					Enabled: true,
 					Bucket:  "my-bucket",
 				}
@@ -177,7 +177,7 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 			})
 
 			It("declares the playwright-report output artifact when enabled", func() {
-				test.Spec.ArtifactStorage = &gridv1alpha1.ArtifactStorageSpec{
+				test.Spec.ArtifactStorage = &downlinkv1alpha1.ArtifactStorageSpec{
 					Enabled: true,
 					Bucket:  "my-bucket",
 				}

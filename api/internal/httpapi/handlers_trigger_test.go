@@ -12,22 +12,22 @@ import (
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	"github.com/downlinklabs/downlink/api/internal/httpapi"
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	"github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
 func TestTrigger_Returns400ForUnsupportedSourceType(t *testing.T) {
 	scheme := runtime.NewScheme()
-	if err := gridv1alpha1.AddToScheme(scheme); err != nil {
+	if err := downlinkv1alpha1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
 	if err := wfv1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
-	gitTest := &gridv1alpha1.SyntheticTest{
+	gitTest := &downlinkv1alpha1.SyntheticTest{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "checkout"},
-		Spec: gridv1alpha1.SyntheticTestSpec{
-			Source: gridv1alpha1.SyntheticTestSource{Git: &gridv1alpha1.GitSource{URL: "https://example.com/r.git"}},
+		Spec: downlinkv1alpha1.SyntheticTestSpec{
+			Source: downlinkv1alpha1.SyntheticTestSource{Git: &downlinkv1alpha1.GitSource{URL: "https://example.com/r.git"}},
 		},
 	}
 	k8s := fake.NewClientBuilder().WithScheme(scheme).WithObjects(gitTest).Build()

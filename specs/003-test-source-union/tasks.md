@@ -46,7 +46,7 @@ description: "Task list for Test Source Union on SyntheticTest (issue #15)"
 - [X] T003 In `operator/api/v1alpha1/synthetictest_types.go`, extend `SyntheticTestSource` with `Git *GitSource json:"git,omitempty"`, `Bucket *BucketSource json:"bucket,omitempty"` and `OCI *OCISource json:"oci,omitempty"`. Leave `Inline string json:"inline,omitempty"` **exactly as it is**: same type and same JSON tag (research R1).
 - [X] T004 In `operator/api/v1alpha1/synthetictest_types.go`, add `Conditions []metav1.Condition` to `SyntheticTestStatus` with JSON tag `json:"conditions,omitempty"` and markers `+listType=map`, `+listMapKey=type` and `+kubebuilder:validation:Optional`.
 - [X] T005 Run `make manifests generate` in `operator/`. Confirm `zz_generated.deepcopy.go` and both CRD YAMLs (`operator/config/crd/bases/downlinklabs.io_synthetictests.yaml`, `charts/downlink/crds/downlinklabs.io_synthetictests.yaml`) gain the new fields. Then run `make test` and confirm the existing suite still passes.
-- [X] T006 Create `operator/internal/controller/synthetictest_fixtures_test.go` (package `controller`) with a helper `newSyntheticTest(name string, source gridv1alpha1.SyntheticTestSource) *gridv1alpha1.SyntheticTest`. It returns an object in namespace `default` with `Schedule: "*/5 * * * *"`, `Entrypoint: "run"` and the given source. Also add `const sampleInline = "import { test } from '@playwright/test'; test('noop', () => {});"`.
+- [X] T006 Create `operator/internal/controller/synthetictest_fixtures_test.go` (package `controller`) with a helper `newSyntheticTest(name string, source downlinkv1alpha1.SyntheticTestSource) *downlinkv1alpha1.SyntheticTest`. It returns an object in namespace `default` with `Schedule: "*/5 * * * *"`, `Entrypoint: "run"` and the given source. Also add `const sampleInline = "import { test } from '@playwright/test'; test('noop', () => {});"`.
 
 **Checkpoint**: The types compile, generated files are committed, and the existing tests are green. User stories can start.
 
@@ -193,8 +193,8 @@ description: "Task list for Test Source Union on SyntheticTest (issue #15)"
 ### Implementation for User Story 5
 
 - [X] T026 [US5] In `operator/api/v1alpha1/synthetictest_types.go`, add `type SourceType string` with constants `SourceTypeInline = "inline"`, `SourceTypeGit = "git"`, `SourceTypeBucket = "bucket"` and `SourceTypeOCI = "oci"`. Add a value-receiver method `func (s SyntheticTestSource) Type() SourceType` that returns the first set member in the order inline, git, bucket, oci, or `""` when none is set. It must be pure. Also add the exported constants `ConditionSourceSupported = "SourceSupported"`, `ReasonSupported = "Supported"` and `ReasonUnsupportedSourceType = "UnsupportedSourceType"`. Run `make generate` so controller-gen does not try to deepcopy the new string type (add `+kubebuilder:object:generate=false` only if controller-gen complains).
-- [X] T027 [US5] In `operator/internal/controller/synthetictest_controller.go`, add a package-level `var supportedSourceTypes = map[gridv1alpha1.SourceType]bool{gridv1alpha1.SourceTypeInline: true}`. This is the single extension point #18–#20 will widen (research R6, Open/Closed).
-- [X] T028 [US5] In `operator/internal/controller/synthetictest_controller.go`, add `func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, st *gridv1alpha1.SyntheticTest) (supported bool, err error)`. It:
+- [X] T027 [US5] In `operator/internal/controller/synthetictest_controller.go`, add a package-level `var supportedSourceTypes = map[downlinkv1alpha1.SourceType]bool{downlinkv1alpha1.SourceTypeInline: true}`. This is the single extension point #18–#20 will widen (research R6, Open/Closed).
+- [X] T028 [US5] In `operator/internal/controller/synthetictest_controller.go`, add `func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, st *downlinkv1alpha1.SyntheticTest) (supported bool, err error)`. It:
   1. Computes `t := st.Spec.Source.Type()`.
   2. Builds a `metav1.Condition{Type: ConditionSourceSupported, ObservedGeneration: st.Generation}`. When `supportedSourceTypes[t]`, use `Status: True`, `Reason: ReasonSupported` and `Message: "source type " + t + " is supported"`. Otherwise use `Status: False`, `Reason: ReasonUnsupportedSourceType` and `Message: fmt.Sprintf("source type %q is not supported by this operator version", t)`.
   3. Takes `patch := client.MergeFrom(st.DeepCopy())`, calls `meta.SetStatusCondition(&st.Status.Conditions, cond)`, then `r.Status().Patch(ctx, st, patch)`.
@@ -238,7 +238,7 @@ description: "Task list for Test Source Union on SyntheticTest (issue #15)"
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [X] T036 Create `operator/internal/controller/synthetictest_samples_test.go`. It reads each file `operator/config/samples/synthetictest_{git,bucket,oci}.yaml` and `cache_v1alpha1_synthetictest.yaml`, decodes it into `gridv1alpha1.SyntheticTest`, sets the namespace to `default`, gives it a unique name, and asserts `k8sClient.Create` succeeds. This keeps the samples valid against the CRD.
+- [X] T036 Create `operator/internal/controller/synthetictest_samples_test.go`. It reads each file `operator/config/samples/synthetictest_{git,bucket,oci}.yaml` and `cache_v1alpha1_synthetictest.yaml`, decodes it into `downlinkv1alpha1.SyntheticTest`, sets the namespace to `default`, gives it a unique name, and asserts `k8sClient.Create` succeeds. This keeps the samples valid against the CRD.
 - [X] T037 Add release notes to the PR description:
   - a MINOR version change
   - an upgrade step: Helm does not upgrade CRDs from `charts/downlink/crds`, so run `kubectl apply -f charts/downlink/crds/downlinklabs.io_synthetictests.yaml` before `helm upgrade` (research R8)
