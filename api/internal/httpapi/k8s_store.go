@@ -6,7 +6,7 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
 type k8sStore struct {
@@ -19,7 +19,7 @@ func NewK8sStore(c client.Client, clusterID string) Store {
 }
 
 func (s *k8sStore) ListTests(ctx context.Context, clusterID string) ([]SyntheticTestView, error) {
-	var list gridv1alpha1.SyntheticTestList
+	var list downlinkv1alpha1.SyntheticTestList
 	if err := s.client.List(ctx, &list); err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (s *k8sStore) ListTests(ctx context.Context, clusterID string) ([]Synthetic
 }
 
 func (s *k8sStore) GetTest(ctx context.Context, clusterID, namespace, name string) (*SyntheticTestView, error) {
-	var test gridv1alpha1.SyntheticTest
+	var test downlinkv1alpha1.SyntheticTest
 	if err := s.client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &test); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			return nil, ErrNotFound
@@ -47,7 +47,7 @@ func (s *k8sStore) ListRuns(ctx context.Context, clusterID, namespace, testName 
 		limit = 20
 	}
 
-	var list gridv1alpha1.SyntheticTestRunList
+	var list downlinkv1alpha1.SyntheticTestRunList
 	if err := s.client.List(ctx, &list,
 		client.InNamespace(namespace),
 		client.MatchingFields{"spec.name": testName},
@@ -80,7 +80,7 @@ func (s *k8sStore) ListRuns(ctx context.Context, clusterID, namespace, testName 
 }
 
 func (s *k8sStore) GetRun(ctx context.Context, clusterID, namespace, name string) (*SyntheticTestRunView, error) {
-	var run gridv1alpha1.SyntheticTestRun
+	var run downlinkv1alpha1.SyntheticTestRun
 	if err := s.client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &run); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			return nil, ErrNotFound
@@ -91,7 +91,7 @@ func (s *k8sStore) GetRun(ctx context.Context, clusterID, namespace, name string
 	return &v, nil
 }
 
-func (s *k8sStore) projectTest(clusterID string, t *gridv1alpha1.SyntheticTest) SyntheticTestView {
+func (s *k8sStore) projectTest(clusterID string, t *downlinkv1alpha1.SyntheticTest) SyntheticTestView {
 	v := SyntheticTestView{
 		Cluster:   clusterID,
 		Namespace: t.Namespace,
@@ -109,7 +109,7 @@ func (s *k8sStore) projectTest(clusterID string, t *gridv1alpha1.SyntheticTest) 
 	return v
 }
 
-func (s *k8sStore) projectRun(clusterID string, r *gridv1alpha1.SyntheticTestRun) SyntheticTestRunView {
+func (s *k8sStore) projectRun(clusterID string, r *downlinkv1alpha1.SyntheticTestRun) SyntheticTestRunView {
 	v := SyntheticTestRunView{
 		Cluster:   clusterID,
 		Namespace: r.Namespace,

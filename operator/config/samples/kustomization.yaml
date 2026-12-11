@@ -2,4 +2,7 @@
 resources:
   - cache_v1alpha1_synthetictest.yaml
   - cache_v1alpha1_synthetictestrun.yaml
+  - synthetictest_git.yaml
+  - synthetictest_bucket.yaml
+  - synthetictest_oci.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

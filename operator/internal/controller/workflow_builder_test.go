@@ -10,30 +10,31 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	builderpkg "github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
 var _ = Describe("DefaultWorkflowBuilder", func() {
 	var (
 		builder *DefaultWorkflowBuilder
 		sa      string
-		test    *gridv1alpha1.SyntheticTest
+		test    *downlinkv1alpha1.SyntheticTest
 	)
 
 	BeforeEach(func() {
-		builder = &DefaultWorkflowBuilder{RunnerImage: "test-runner:latest", PushgatewayURL: "http://pushgateway:9091"}
+		builder = &DefaultWorkflowBuilder{RunnerImage: "test-runner:latest", PushgatewayURL: testPushgatewayURL}
 		sa = "test-sa"
-		test = &gridv1alpha1.SyntheticTest{
+		test = &downlinkv1alpha1.SyntheticTest{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "my-synthetic",
-				Namespace: "default",
+				Namespace: testNamespace,
 				UID:       types.UID("uid-abc"),
 			},
-			Spec: gridv1alpha1.SyntheticTestSpec{
+			Spec: downlinkv1alpha1.SyntheticTestSpec{
 				Schedule:           "*/10 * * * *",
 				ServiceAccountName: &sa,
-				Entrypoint:         "run",
-				Source: gridv1alpha1.SyntheticTestSource{
+				Entrypoint:         testEntrypoint,
+				Source: downlinkv1alpha1.SyntheticTestSource{
 					Inline: "import { test } from '@playwright/test'",
 				},
 			},
@@ -95,25 +96,25 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 			Expect(err).NotTo(HaveOccurred())
 			c := wf.Spec.Templates[0].Container
 			Expect(c.Env).To(ContainElement(
-				corev1.EnvVar{Name: "PUSHGATEWAY_URL", Value: "http://pushgateway:9091"},
+				corev1.EnvVar{Name: builderpkg.PushgatewayURLEnv, Value: testPushgatewayURL},
 			))
 		})
 
 		It("does not overwrite a CR-level PUSHGATEWAY_URL with the builder default", func() {
 			test.Spec.Container.Env = []corev1.EnvVar{
-				{Name: "PUSHGATEWAY_URL", Value: "http://cr-override:9091"},
+				{Name: builderpkg.PushgatewayURLEnv, Value: "http://cr-override:9091"},
 			}
 			wf, err := builder.BuildWorkflow(context.Background(), test)
 			Expect(err).NotTo(HaveOccurred())
 			count := 0
 			for _, env := range wf.Spec.Templates[0].Container.Env {
-				if env.Name == "PUSHGATEWAY_URL" {
+				if env.Name == builderpkg.PushgatewayURLEnv {
 					count++
 				}
 			}
 			Expect(count).To(Equal(1))
 			Expect(wf.Spec.Templates[0].Container.Env[0]).To(Equal(
-				corev1.EnvVar{Name: "PUSHGATEWAY_URL", Value: "http://cr-override:9091"},
+				corev1.EnvVar{Name: builderpkg.PushgatewayURLEnv, Value: "http://cr-override:9091"},
 			))
 		})
 
@@ -144,6 +145,16 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 			Expect(err).To(HaveOccurred())
 		})
 
+		It("returns ErrUnsupportedSource for a source type it cannot run", func() {
+			test.Spec.Source = downlinkv1alpha1.SyntheticTestSource{Git: &downlinkv1alpha1.GitSource{URL: testGitURL}}
+			_, err := builder.BuildCronWorkflow(context.Background(), test)
+			Expect(err).To(MatchError(builderpkg.ErrUnsupportedSource))
+			Expect(err.Error()).To(ContainSubstring(`"git"`))
+
+			_, err = builder.BuildWorkflow(context.Background(), test)
+			Expect(err).To(MatchError(builderpkg.ErrUnsupportedSource))
+		})
+
 		It("defaults service account name to the SyntheticTest name when nil", func() {
 			test.Spec.ServiceAccountName = nil
 			cw, err := builder.BuildCronWorkflow(context.Background(), test)
@@ -153,7 +164,7 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 
 		Context("artifact storage", func() {
 			It("sets ArtifactRepositoryRef when artifact storage is enabled", func() {
-				test.Spec.ArtifactStorage = &gridv1alpha1.ArtifactStorageSpec{
+				test.Spec.ArtifactStorage = &downlinkv1alpha1.ArtifactStorageSpec{
 					Enabled: true,
 					Bucket:  "my-bucket",
 				}
@@ -166,7 +177,7 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 			})
 
 			It("declares the playwright-report output artifact when enabled", func() {
-				test.Spec.ArtifactStorage = &gridv1alpha1.ArtifactStorageSpec{
+				test.Spec.ArtifactStorage = &downlinkv1alpha1.ArtifactStorageSpec{
 					Enabled: true,
 					Bucket:  "my-bucket",
 				}

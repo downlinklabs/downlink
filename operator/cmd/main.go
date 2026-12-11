@@ -38,7 +38,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	"github.com/downlinklabs/downlink/operator/internal/controller"
 	"github.com/downlinklabs/downlink/operator/internal/monitoring"
 	"github.com/downlinklabs/downlink/operator/pkg/builder"
@@ -53,7 +53,7 @@ var (
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(wfv1.AddToScheme(scheme))
-	utilruntime.Must(gridv1alpha1.AddToScheme(scheme))
+	utilruntime.Must(downlinkv1alpha1.AddToScheme(scheme))
 	// +kubebuilder:scaffold:scheme
 }
 

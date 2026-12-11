@@ -1,0 +1,33 @@
+schedules:
+- '*/5 * * * *'
+workflowMetadata:
+  creationTimestamp: null
+  labels:
+    downlinklabs.io/synthetic-test: golden-inline
+workflowSpec:
+  arguments: {}
+  entrypoint: run
+  serviceAccountName: golden-inline
+  templates:
+  - container:
+      command:
+      - npx
+      - playwright
+      - test
+      env:
+      - name: PUSHGATEWAY_URL
+        value: http://pushgateway:9091
+      image: test-runner:v1
+      name: playwright
+      resources: {}
+      volumeMounts:
+      - mountPath: /app/tests
+        name: golden-inline-source
+    inputs: {}
+    metadata: {}
+    name: run
+    outputs: {}
+  volumes:
+  - configMap:
+      name: golden-inline-config
+    name: golden-inline-source

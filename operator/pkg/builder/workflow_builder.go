@@ -2,23 +2,36 @@ package builder
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
 const (
-	DefaultName    = "playwright"
-	testsMountPath = "/app/tests"
+	DefaultName        = "playwright"
+	SyntheticTestLabel = "downlinklabs.io/synthetic-test"
+	PushgatewayURLEnv  = "PUSHGATEWAY_URL"
+	testsMountPath     = "/app/tests"
 )
 
 var DefaultCommand = []string{"npx", "playwright", "test"}
 
-func serviceAccountName(test *gridv1alpha1.SyntheticTest) string {
+var ErrUnsupportedSource = errors.New("source type cannot be run by this version")
+
+func requireRunnableSource(test *downlinkv1alpha1.SyntheticTest) error {
+	if sourceType := test.Spec.Source.Type(); sourceType != downlinkv1alpha1.SourceTypeInline {
+		return fmt.Errorf("SyntheticTest %s/%s: source type %q: %w",
+			test.Namespace, test.Name, sourceType, ErrUnsupportedSource)
+	}
+	return nil
+}
+
+func serviceAccountName(test *downlinkv1alpha1.SyntheticTest) string {
 	if test.Spec.ServiceAccountName != nil && *test.Spec.ServiceAccountName != "" {
 		return *test.Spec.ServiceAccountName
 	}
@@ -27,8 +40,8 @@ func serviceAccountName(test *gridv1alpha1.SyntheticTest) string {
 
 // Implementations must be safe to call concurrently on the same instance.
 type WorkflowBuilder interface {
-	BuildCronWorkflow(ctx context.Context, test *gridv1alpha1.SyntheticTest) (*wfv1.CronWorkflow, error)
-	BuildWorkflow(ctx context.Context, test *gridv1alpha1.SyntheticTest) (*wfv1.Workflow, error)
+	BuildCronWorkflow(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) (*wfv1.CronWorkflow, error)
+	BuildWorkflow(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) (*wfv1.Workflow, error)
 }
 
 type DefaultWorkflowBuilder struct {
@@ -37,10 +50,10 @@ type DefaultWorkflowBuilder struct {
 }
 
 func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
-	_ context.Context, test *gridv1alpha1.SyntheticTest,
+	_ context.Context, test *downlinkv1alpha1.SyntheticTest,
 ) (*wfv1.CronWorkflow, error) {
-	if test.Spec.Source.Inline == "" {
-		return nil, fmt.Errorf("SyntheticTest %s/%s: spec.source.inline is required", test.Namespace, test.Name)
+	if err := requireRunnableSource(test); err != nil {
+		return nil, err
 	}
 	if test.Spec.Schedule == "" {
 		return nil, fmt.Errorf("SyntheticTest %s/%s: spec.schedule is required for a CronWorkflow", test.Namespace, test.Name)
@@ -53,14 +66,14 @@ func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
 			Name:      test.Name,
 			Namespace: test.Namespace,
 			Labels: map[string]string{
-				"downlinklabs.io/synthetic-test": test.Name,
+				SyntheticTestLabel: test.Name,
 			},
 		},
 		Spec: wfv1.CronWorkflowSpec{
 			Schedules: []string{test.Spec.Schedule},
 			WorkflowMetadata: &metav1.ObjectMeta{
 				Labels: map[string]string{
-					"downlinklabs.io/synthetic-test": test.Name,
+					SyntheticTestLabel: test.Name,
 				},
 			},
 			WorkflowSpec: workflowSpec,
@@ -69,10 +82,10 @@ func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
 }
 
 func (b *DefaultWorkflowBuilder) BuildWorkflow(
-	_ context.Context, test *gridv1alpha1.SyntheticTest,
+	_ context.Context, test *downlinkv1alpha1.SyntheticTest,
 ) (*wfv1.Workflow, error) {
-	if test.Spec.Source.Inline == "" {
-		return nil, fmt.Errorf("SyntheticTest %s/%s: spec.source.inline is required", test.Namespace, test.Name)
+	if err := requireRunnableSource(test); err != nil {
+		return nil, err
 	}
 
 	workflowSpec := b.buildWorkflowSpec(test)
@@ -82,14 +95,14 @@ func (b *DefaultWorkflowBuilder) BuildWorkflow(
 			Name:      test.Name,
 			Namespace: test.Namespace,
 			Labels: map[string]string{
-				"downlinklabs.io/synthetic-test": test.Name,
+				SyntheticTestLabel: test.Name,
 			},
 		},
 		Spec: workflowSpec,
 	}, nil
 }
 
-func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *gridv1alpha1.SyntheticTest) wfv1.WorkflowSpec {
+func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *downlinkv1alpha1.SyntheticTest) wfv1.WorkflowSpec {
 	configMapName := test.Name + "-config"
 
 	container := test.Spec.Container
@@ -99,13 +112,13 @@ func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *gridv1alpha1.SyntheticT
 	if b.PushgatewayURL != "" {
 		hasPushgatewayURL := false
 		for _, env := range container.Env {
-			if env.Name == "PUSHGATEWAY_URL" {
+			if env.Name == PushgatewayURLEnv {
 				hasPushgatewayURL = true
 				break
 			}
 		}
 		if !hasPushgatewayURL {
-			container.Env = append([]corev1.EnvVar{{Name: "PUSHGATEWAY_URL", Value: b.PushgatewayURL}}, container.Env...)
+			container.Env = append([]corev1.EnvVar{{Name: PushgatewayURLEnv, Value: b.PushgatewayURL}}, container.Env...)
 		}
 	}
 	if len(container.Command) == 0 {

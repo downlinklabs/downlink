@@ -17,3 +17,20 @@ run them in your cluster, monitor them with your tools, as often as you want, fo
 
 - [Introduction](https://docs.downlinklabs.io/getting-started/introduction/)
 - [Installation guide](https://docs.downlinklabs.io/getting-started/installation/)
+
+## Test sources
+
+A SyntheticTest declares exactly one source for its Playwright tests in `spec.source`:
+
+| Source | Example | Status |
+|--------|---------|--------|
+| `inline` | [cache_v1alpha1_synthetictest.yaml](operator/config/samples/cache_v1alpha1_synthetictest.yaml) | Runs today |
+| `git` | [synthetictest_git.yaml](operator/config/samples/synthetictest_git.yaml) | Schema only |
+| `bucket` | [synthetictest_bucket.yaml](operator/config/samples/synthetictest_bucket.yaml) | Schema only |
+| `oci` | [synthetictest_oci.yaml](operator/config/samples/synthetictest_oci.yaml) | Schema only |
+
+In this release only `inline` runs. A SyntheticTest using `git`, `bucket` or `oci` is accepted, but it reports `SourceSupported=False` in its status conditions and is not scheduled until that source's fetcher ships.
+
+Credentials never go in the SyntheticTest. Use workload identity through a ServiceAccount where the source supports it, and fall back to `secretRef`, which names a Secret in the same namespace.
+
+The full contract every source keeps is in [ADR 0011](decisions/0011-synthetictest-source-union.md).

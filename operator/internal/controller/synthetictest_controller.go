@@ -18,10 +18,12 @@ package controller
 
 import (
 	"context"
+	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	sigsyaml "sigs.k8s.io/yaml"
@@ -32,7 +34,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	"github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
@@ -56,9 +58,14 @@ type SyntheticTestReconciler struct {
 func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
-	syntheticTest := &gridv1alpha1.SyntheticTest{}
+	syntheticTest := &downlinkv1alpha1.SyntheticTest{}
 	if err := r.Get(ctx, req.NamespacedName, syntheticTest); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+
+	supported, err := r.reconcileSourceSupport(ctx, syntheticTest)
+	if err != nil || !supported {
+		return ctrl.Result{}, err
 	}
 
 	configMapName := syntheticTest.Name + "-config"
@@ -189,6 +196,44 @@ func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	return ctrl.Result{}, nil
 }
 
+var supportedSourceTypes = map[downlinkv1alpha1.SourceType]bool{
+	downlinkv1alpha1.SourceTypeInline: true,
+}
+
+func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) (bool, error) {
+	sourceType := test.Spec.Source.Type()
+	supported := supportedSourceTypes[sourceType]
+
+	condition := metav1.Condition{
+		Type:               downlinkv1alpha1.ConditionSourceSupported,
+		ObservedGeneration: test.Generation,
+		Status:             metav1.ConditionTrue,
+		Reason:             downlinkv1alpha1.ReasonSupported,
+		Message:            fmt.Sprintf("source type %q is supported", sourceType),
+	}
+	if !supported {
+		condition.Status = metav1.ConditionFalse
+		condition.Reason = downlinkv1alpha1.ReasonUnsupportedSourceType
+		condition.Message = fmt.Sprintf("source type %q is not supported by this operator version", sourceType)
+	}
+
+	patch := client.MergeFrom(test.DeepCopy())
+	if meta.SetStatusCondition(&test.Status.Conditions, condition) {
+		if err := r.Status().Patch(ctx, test, patch); err != nil {
+			return false, err
+		}
+	}
+
+	if !supported {
+		staleSchedule := &wfv1.CronWorkflow{ObjectMeta: metav1.ObjectMeta{Name: test.Name, Namespace: test.Namespace}}
+		if err := r.Delete(ctx, staleSchedule); client.IgnoreNotFound(err) != nil {
+			return false, err
+		}
+	}
+
+	return supported, nil
+}
+
 // artifactRepoS3 is the schema for the s3 section of an Argo artifact repository ConfigMap entry.
 type artifactRepoS3 struct {
 	Bucket          string        `json:"bucket"`
@@ -209,7 +254,7 @@ type artifactRepoConfig struct {
 	S3 artifactRepoS3 `json:"s3"`
 }
 
-func (r *SyntheticTestReconciler) reconcileArtifactRepository(ctx context.Context, test *gridv1alpha1.SyntheticTest) error {
+func (r *SyntheticTestReconciler) reconcileArtifactRepository(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) error {
 	log := logf.FromContext(ctx)
 	storage := test.Spec.ArtifactStorage
 	if storage == nil || !storage.Enabled {
@@ -243,7 +288,7 @@ func (r *SyntheticTestReconciler) reconcileArtifactRepository(ctx context.Contex
 	return err
 }
 
-func buildArtifactRepositoryYAML(storage *gridv1alpha1.ArtifactStorageSpec) (string, error) {
+func buildArtifactRepositoryYAML(storage *downlinkv1alpha1.ArtifactStorageSpec) (string, error) {
 	const keyFormat = `{{workflow.name}}/playwright-report`
 
 	s3 := artifactRepoS3{
@@ -271,7 +316,7 @@ func buildArtifactRepositoryYAML(storage *gridv1alpha1.ArtifactStorageSpec) (str
 
 func (r *SyntheticTestReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&gridv1alpha1.SyntheticTest{}).
+		For(&downlinkv1alpha1.SyntheticTest{}).
 		Named("synthetictest").
 		Complete(r)
 }

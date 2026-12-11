@@ -1,0 +1,16 @@
+apiVersion: downlinklabs.io/v1alpha1
+kind: SyntheticTest
+metadata:
+  labels:
+    app.kubernetes.io/name: synthetics-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: bucket-synthetic
+  namespace: downlink
+spec:
+  schedule: "*/5 * * * *"
+  entrypoint: run
+  source:
+    bucket:
+      provider: s3
+      url: s3://acme-synthetics/checkout/
+      serviceAccountName: synthetics-reader

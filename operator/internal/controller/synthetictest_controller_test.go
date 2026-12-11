@@ -19,7 +19,7 @@ package controller
 import (
 	"context"
 
-	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -37,23 +37,23 @@ var _ = Describe("SyntheticTest Controller", func() {
 
 		typeNamespacedName := types.NamespacedName{
 			Name:      resourceName,
-			Namespace: "default", // TODO(user):Modify as needed
+			Namespace: testNamespace,
 		}
-		synthetictest := &gridv1alpha1.SyntheticTest{}
+		synthetictest := &downlinkv1alpha1.SyntheticTest{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind SyntheticTest")
 			err := k8sClient.Get(ctx, typeNamespacedName, synthetictest)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &gridv1alpha1.SyntheticTest{
+				resource := &downlinkv1alpha1.SyntheticTest{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
-						Namespace: "default",
+						Namespace: testNamespace,
 					},
-					Spec: gridv1alpha1.SyntheticTestSpec{
-						Schedule:   "*/5 * * * *",
-						Entrypoint: "run",
-						Source: gridv1alpha1.SyntheticTestSource{
+					Spec: downlinkv1alpha1.SyntheticTestSpec{
+						Schedule:   testSchedule,
+						Entrypoint: testEntrypoint,
+						Source: downlinkv1alpha1.SyntheticTestSource{
 							Inline: "import { test } from '@playwright/test'; test('noop', () => {});",
 						},
 					},
@@ -64,7 +64,7 @@ var _ = Describe("SyntheticTest Controller", func() {
 
 		AfterEach(func() {
 			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &gridv1alpha1.SyntheticTest{}
+			resource := &downlinkv1alpha1.SyntheticTest{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

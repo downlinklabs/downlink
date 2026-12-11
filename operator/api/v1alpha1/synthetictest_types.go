@@ -21,8 +21,72 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
+// +kubebuilder:validation:XValidation:rule="[has(self.inline), has(self.git), has(self.bucket), has(self.oci)].exists_one(x, x)",message="exactly one of inline, git, bucket, oci must be set"
 type SyntheticTestSource struct {
+	// Inline is Playwright test code embedded directly in the SyntheticTest.
+	// +kubebuilder:validation:MinLength=1
 	Inline string `json:"inline,omitempty"`
+
+	// Git fetches tests from a git repository.
+	Git *GitSource `json:"git,omitempty"`
+
+	// Bucket fetches tests from an object storage bucket.
+	Bucket *BucketSource `json:"bucket,omitempty"`
+
+	// OCI fetches tests from an OCI artifact in a container registry.
+	OCI *OCISource `json:"oci,omitempty"`
+}
+
+type GitSource struct {
+	// URL is the repository URL, in https or SSH form.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	URL string `json:"url"`
+
+	// Ref is the branch, tag, or commit SHA to check out.
+	// +kubebuilder:default=main
+	Ref string `json:"ref,omitempty"`
+
+	// Path is the file or directory within the repository holding the tests. Empty means the repository root.
+	// +kubebuilder:validation:Optional
+	Path string `json:"path,omitempty"`
+
+	// SecretRef names a Secret in the same namespace holding credentials for a private repository.
+	// +kubebuilder:validation:XValidation:rule="self.name != ''",message="secretRef must name a Secret"
+	SecretRef *v1.LocalObjectReference `json:"secretRef,omitempty"`
+}
+
+// +kubebuilder:validation:XValidation:rule="!(has(self.serviceAccountName) && has(self.secretRef))",message="set at most one of serviceAccountName, secretRef"
+type BucketSource struct {
+	// Provider is the object storage provider: s3, gcs, or azure.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:Enum=s3;gcs;azure
+	Provider string `json:"provider"`
+
+	// URL identifies the bucket and prefix holding the tests.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	URL string `json:"url"`
+
+	// ServiceAccountName is the ServiceAccount whose workload identity reads the bucket.
+	ServiceAccountName string `json:"serviceAccountName,omitempty"`
+
+	// SecretRef names a Secret in the same namespace holding bucket credentials, used when workload identity is unavailable.
+	// +kubebuilder:validation:XValidation:rule="self.name != ''",message="secretRef must name a Secret"
+	SecretRef *v1.LocalObjectReference `json:"secretRef,omitempty"`
+}
+
+type OCISource struct {
+	// Ref is the OCI artifact reference. Pin by tag or digest so runs are reproducible.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Ref string `json:"ref"`
+
+	// PullSecrets name Secrets in the same namespace used to pull from a private registry.
+	// +listType=atomic
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:XValidation:rule="self.all(s, s.name != '')",message="each pull secret must name a Secret"
+	PullSecrets []v1.LocalObjectReference `json:"pullSecrets,omitempty"`
 }
 
 type ArtifactStorageSpec struct {
@@ -67,8 +131,9 @@ type ArtifactStorageSpec struct {
 }
 
 type SyntheticTestSpec struct {
-	Schedule           string               `json:"schedule,omitempty"`
-	Source             SyntheticTestSource  `json:"source,omitempty"`
+	Schedule string `json:"schedule,omitempty"`
+	// +kubebuilder:validation:Required
+	Source             SyntheticTestSource  `json:"source"`
 	ServiceAccountName *string              `json:"serviceAccountName,omitempty"`
 	Entrypoint         string               `json:"entrypoint,omitempty"`
 	Container          v1.Container         `json:"container,omitempty"`
@@ -86,6 +151,12 @@ type SyntheticTestStatus struct {
 	// Nil when the test has never completed a run.
 	// +kubebuilder:validation:Optional
 	LastRunAt *metav1.Time `json:"lastRunAt,omitempty"`
+
+	// Conditions report the observed state of the SyntheticTest, including whether its source type is supported.
+	// +listType=map
+	// +listMapKey=type
+	// +kubebuilder:validation:Optional
+	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
 // +kubebuilder:object:root=true
