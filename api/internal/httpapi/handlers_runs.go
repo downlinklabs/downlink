@@ -111,6 +111,12 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 	}
 
 	workflow, err := h.builder.BuildWorkflow(ctx, &syntheticTest)
+	if errors.Is(err, builder.ErrUnsupportedSource) {
+		writeError(w, http.StatusBadRequest,
+			fmt.Sprintf("SyntheticTest %s/%s uses source type %q, which this version cannot run yet",
+				namespace, name, syntheticTest.Spec.Source.Type()), "unsupported_source")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error", "internal")
 		return

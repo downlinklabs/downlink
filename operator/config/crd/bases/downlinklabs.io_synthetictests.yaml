@@ -1540,6 +1540,9 @@ spec:
                             type: string
                         type: object
                         x-kubernetes-map-type: atomic
+                        x-kubernetes-validations:
+                        - message: secretRef must name a Secret
+                          rule: self.name != ''
                       serviceAccountName:
                         description: ServiceAccountName is the ServiceAccount whose
                           workload identity reads the bucket.
@@ -1583,6 +1586,9 @@ spec:
                             type: string
                         type: object
                         x-kubernetes-map-type: atomic
+                        x-kubernetes-validations:
+                        - message: secretRef must name a Secret
+                          rule: self.name != ''
                       url:
                         description: URL is the repository URL, in https or SSH form.
                         minLength: 1
@@ -1620,6 +1626,9 @@ spec:
                           x-kubernetes-map-type: atomic
                         type: array
                         x-kubernetes-list-type: atomic
+                        x-kubernetes-validations:
+                        - message: each pull secret must name a Secret
+                          rule: self.all(s, s.name != '')
                       ref:
                         description: Ref is the OCI artifact reference. Pin by tag
                           or digest so runs are reproducible.

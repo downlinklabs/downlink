@@ -2,6 +2,7 @@ package builder
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
@@ -17,6 +18,16 @@ const (
 )
 
 var DefaultCommand = []string{"npx", "playwright", "test"}
+
+var ErrUnsupportedSource = errors.New("source type cannot be run by this version")
+
+func requireRunnableSource(test *gridv1alpha1.SyntheticTest) error {
+	if sourceType := test.Spec.Source.Type(); sourceType != gridv1alpha1.SourceTypeInline {
+		return fmt.Errorf("SyntheticTest %s/%s: source type %q: %w",
+			test.Namespace, test.Name, sourceType, ErrUnsupportedSource)
+	}
+	return nil
+}
 
 func serviceAccountName(test *gridv1alpha1.SyntheticTest) string {
 	if test.Spec.ServiceAccountName != nil && *test.Spec.ServiceAccountName != "" {
@@ -39,8 +50,8 @@ type DefaultWorkflowBuilder struct {
 func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
 	_ context.Context, test *gridv1alpha1.SyntheticTest,
 ) (*wfv1.CronWorkflow, error) {
-	if test.Spec.Source.Inline == "" {
-		return nil, fmt.Errorf("SyntheticTest %s/%s: spec.source.inline is required", test.Namespace, test.Name)
+	if err := requireRunnableSource(test); err != nil {
+		return nil, err
 	}
 	if test.Spec.Schedule == "" {
 		return nil, fmt.Errorf("SyntheticTest %s/%s: spec.schedule is required for a CronWorkflow", test.Namespace, test.Name)
@@ -71,8 +82,8 @@ func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
 func (b *DefaultWorkflowBuilder) BuildWorkflow(
 	_ context.Context, test *gridv1alpha1.SyntheticTest,
 ) (*wfv1.Workflow, error) {
-	if test.Spec.Source.Inline == "" {
-		return nil, fmt.Errorf("SyntheticTest %s/%s: spec.source.inline is required", test.Namespace, test.Name)
+	if err := requireRunnableSource(test); err != nil {
+		return nil, err
 	}
 
 	workflowSpec := b.buildWorkflowSpec(test)

@@ -11,6 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	gridv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	builderpkg "github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
 var _ = Describe("DefaultWorkflowBuilder", func() {
@@ -142,6 +143,16 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 			test.Spec.Source.Inline = ""
 			_, err := builder.BuildCronWorkflow(context.Background(), test)
 			Expect(err).To(HaveOccurred())
+		})
+
+		It("returns ErrUnsupportedSource for a source type it cannot run", func() {
+			test.Spec.Source = gridv1alpha1.SyntheticTestSource{Git: &gridv1alpha1.GitSource{URL: "https://example.com/r.git"}}
+			_, err := builder.BuildCronWorkflow(context.Background(), test)
+			Expect(err).To(MatchError(builderpkg.ErrUnsupportedSource))
+			Expect(err.Error()).To(ContainSubstring(`"git"`))
+
+			_, err = builder.BuildWorkflow(context.Background(), test)
+			Expect(err).To(MatchError(builderpkg.ErrUnsupportedSource))
 		})
 
 		It("defaults service account name to the SyntheticTest name when nil", func() {

@@ -52,6 +52,7 @@ type GitSource struct {
 	Path string `json:"path,omitempty"`
 
 	// SecretRef names a Secret in the same namespace holding credentials for a private repository.
+	// +kubebuilder:validation:XValidation:rule="self.name != ''",message="secretRef must name a Secret"
 	SecretRef *v1.LocalObjectReference `json:"secretRef,omitempty"`
 }
 
@@ -71,6 +72,7 @@ type BucketSource struct {
 	ServiceAccountName string `json:"serviceAccountName,omitempty"`
 
 	// SecretRef names a Secret in the same namespace holding bucket credentials, used when workload identity is unavailable.
+	// +kubebuilder:validation:XValidation:rule="self.name != ''",message="secretRef must name a Secret"
 	SecretRef *v1.LocalObjectReference `json:"secretRef,omitempty"`
 }
 
@@ -83,6 +85,7 @@ type OCISource struct {
 	// PullSecrets name Secrets in the same namespace used to pull from a private registry.
 	// +listType=atomic
 	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:XValidation:rule="self.all(s, s.name != '')",message="each pull secret must name a Secret"
 	PullSecrets []v1.LocalObjectReference `json:"pullSecrets,omitempty"`
 }
 
