@@ -56,7 +56,7 @@ kubectl describe synthetictest my-first-synthetic -n my-synthetics
 
 ## Using test steps for metrics
 
-Wrap logical actions in `test.step()` calls — downlink emits per-step duration metrics to your Pushgateway, giving you granular visibility into which parts of a flow are slow:
+The operator records the duration and pass/fail status of every run (`synthetic_test_duration_seconds`) with no changes to your test. For finer detail, wrap logical actions in `test.step()` calls. The runner emits per-step duration metrics (`synthetic_step_duration_seconds`) to your Pushgateway, so you can see which parts of a flow are slow. No imports beyond `@playwright/test` are needed:
 
 ```yaml
 source:

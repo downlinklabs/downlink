@@ -16,9 +16,11 @@ downlink brings synthetic testing closer to your infrastructure. Write Playwrigh
 
 ## How it works
 
-1. You write standard Playwright tests using `@downlink/synthetics`.
+1. You write standard Playwright tests: import from `@playwright/test`, no downlink-specific code required.
 2. The downlink operator runs in your Kubernetes cluster and schedules test execution.
-3. The runner executes tests and emits metrics and artifacts.
+3. The runner executes tests and captures artifacts. Metrics are emitted automatically:
+   - **Test duration and pass/fail** (`synthetic_test_duration_seconds`) is recorded by the operator for every run.
+   - **Step duration** (`synthetic_step_duration_seconds`) is pushed by the reporter built into the runner image for each `test.step()` in your test.
 4. You query results through your existing monitoring tools.
 
 ## Next steps

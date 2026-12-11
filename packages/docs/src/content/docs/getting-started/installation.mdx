@@ -75,27 +75,45 @@ artifacts:
   region: us-east-1
 ```
 
-## Install the synthetics package
+## Instrumenting your tests
 
-Add `@downlink/synthetics` to your test project:
+None needed. Your tests import only from `@playwright/test`:
+
+- **Test duration and pass/fail** (`synthetic_test_duration_seconds`) is recorded by the operator for every `SyntheticTestRun` and exposed on the operator's metrics endpoint.
+- **Step duration** (`synthetic_step_duration_seconds`) is pushed to the Pushgateway by the `@downlink/synthetics` reporter, which is preconfigured in the runner image. Wrap actions in `test.step()` to get per-step metrics.
+
+### Optional: step metrics for local runs
+
+To emit step metrics when running tests outside the cluster, install `@downlink/synthetics` in your test project and add its reporter to your `playwright.config.ts`:
 
 <Tabs>
   <TabItem label="npm">
     ```bash
-    npm install @downlink/synthetics
+    npm install --save-dev @downlink/synthetics
     ```
   </TabItem>
   <TabItem label="pnpm">
     ```bash
-    pnpm add @downlink/synthetics
+    pnpm add -D @downlink/synthetics
     ```
   </TabItem>
   <TabItem label="yarn">
     ```bash
-    yarn add @downlink/synthetics
+    yarn add -D @downlink/synthetics
     ```
   </TabItem>
 </Tabs>
+
+```ts
+// playwright.config.ts
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  reporter: [["list"], ["@downlink/synthetics/reporter"]],
+});
+```
+
+Then point it at a Pushgateway with `PUSHGATEWAY_URL=http://localhost:9091 npx playwright test`. If `PUSHGATEWAY_URL` is unset, the reporter skips the push.
 
 ## Next steps
 

@@ -1,6 +1,6 @@
 # @downlink/synthetics
 
-Playwright reporter plugin for [Downlink](https://docs.downlinklabs.io) — automatically emits Prometheus metrics for every test and step with zero instrumentation code in your test files.
+Playwright reporter plugin for [Downlink](https://docs.downlinklabs.io). It automatically emits per-step Prometheus metrics for every `test.step()`, with zero instrumentation code in your test files.
 
 ## Installation
 
@@ -51,16 +51,17 @@ If neither `pushgatewayUrl` nor `PUSHGATEWAY_URL` is set, the reporter runs but 
 
 | Metric                            | Type      | Labels                                                          |
 | --------------------------------- | --------- | --------------------------------------------------------------- |
-| `synthetic_test_duration_seconds` | Histogram | `test_suite`, `test_name`, `status`, `environment`              |
 | `synthetic_step_duration_seconds` | Histogram | `test_suite`, `test_name`, `step_name`, `status`, `environment` |
 
 **Labels:**
 
 - `test_suite` — the `describe` block title, or the filename if no `describe` block is used
 - `test_name` — the `test()` title
-- `step_name` — the `test.step()` title (step metric only)
+- `step_name` — the `test.step()` title
 - `status` — `passed`, `failed`, or `timedOut`
 - `environment` — value of `GRID_ENV` environment variable, defaults to `unknown`
+
+Whole-test duration and pass/fail (`synthetic_test_duration_seconds`) is not emitted by this reporter. The Downlink operator records it for every `SyntheticTestRun`.
 
 ## Running with Downlink
 
