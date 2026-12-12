@@ -1,0 +1,154 @@
+name: Dev Build
+
+# Publishes dev artifacts for every push to main, or for any branch on demand.
+# Dev artifacts are public but never look like a release:
+#   images: ghcr.io/downlinklabs/<image>:sha-<short>   (immutable, every build)
+#           ghcr.io/downlinklabs/<image>:main          (moving, main only)
+#   chart:  oci://ghcr.io/downlinklabs/charts/downlink --version <next-minor>-dev.<short>
+# Helm and Argo CD skip prerelease chart versions unless asked for one exactly
+# (or with --devel), so consumers of v* releases are unaffected.
+# `latest` and v* tags are only ever written by release.yml.
+#
+# Images are linux/arm64 only: the only consumer is the arm64 lab cluster.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "operator/**"
+      - "api/**"
+      - "playwright-runner/**"
+      - "packages/synthetics/**"
+      - "charts/**"
+      - "go.work"
+      - "go.work.sum"
+      - ".github/workflows/dev-build.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: dev-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io/downlinklabs
+
+jobs:
+  meta:
+    name: Compute dev version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      chart_version: ${{ steps.v.outputs.chart_version }}
+      is_main: ${{ steps.v.outputs.is_main }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          short="$(git rev-parse --short=7 HEAD)"
+          current=$(grep '^version:' charts/downlink/Chart.yaml | awk '{print $2}')
+          major=$(echo "$current" | cut -d. -f1)
+          minor=$(echo "$current" | cut -d. -f2)
+          echo "tag=sha-$short" >> "$GITHUB_OUTPUT"
+          echo "chart_version=$major.$((minor+1)).0-dev.$short" >> "$GITHUB_OUTPUT"
+          echo "is_main=${{ github.ref == 'refs/heads/main' }}" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Build ${{ matrix.image }}
+    needs: meta
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: synthetics-operator
+            context: operator
+            file: operator/Dockerfile
+          - image: synthetics-api
+            context: .
+            file: api/Dockerfile
+          - image: playwright-runner
+            context: .
+            file: playwright-runner/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          platforms: linux/arm64
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.image }}:${{ needs.meta.outputs.tag }}
+            ${{ needs.meta.outputs.is_main == 'true' && format('{0}/{1}:main', env.REGISTRY, matrix.image) || '' }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  chart:
+    name: Publish dev chart
+    needs: [meta, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v4
+
+      # Default the chart's images to this build so the dev chart is
+      # self-consistent; consumers can still override them in values.
+      - name: Pin images to this build
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          yq -i '
+            .operator.image = strenv(REGISTRY) + "/synthetics-operator:" + strenv(TAG) |
+            .api.image      = strenv(REGISTRY) + "/synthetics-api:" + strenv(TAG) |
+            .runner.image   = strenv(REGISTRY) + "/playwright-runner:" + strenv(TAG)
+          ' charts/downlink/values.yaml
+
+      - name: Update chart dependencies
+        run: helm dependency update charts/downlink
+
+      - name: Package chart
+        run: |
+          helm package charts/downlink --destination ./dist \
+            --version "${{ needs.meta.outputs.chart_version }}" \
+            --app-version "${{ needs.meta.outputs.tag }}"
+
+      - name: Push chart to OCI registry
+        run: |
+          helm registry login ghcr.io \
+            --username ${{ github.actor }} \
+            --password ${{ secrets.GITHUB_TOKEN }}
+          helm push ./dist/downlink-*.tgz oci://ghcr.io/downlinklabs/charts
+
+      - name: Summary
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### Dev build \`${{ needs.meta.outputs.tag }}\`
+
+          | Artifact | Reference |
+          |---|---|
+          | Chart | \`oci://ghcr.io/downlinklabs/charts/downlink\` version \`${{ needs.meta.outputs.chart_version }}\` |
+          | Operator | \`${REGISTRY}/synthetics-operator:${{ needs.meta.outputs.tag }}\` |
+          | API | \`${REGISTRY}/synthetics-api:${{ needs.meta.outputs.tag }}\` |
+          | Runner | \`${REGISTRY}/playwright-runner:${{ needs.meta.outputs.tag }}\` |
+          EOF
