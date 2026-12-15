@@ -60,6 +60,28 @@ spec:
                 type: string
               phase:
                 type: string
+              source:
+                description: |-
+                  Source is the source of the test content this run executed.
+                  Absent on runs created before source tracking.
+                properties:
+                  revision:
+                    description: |-
+                      Revision is the immutable revision of the test content this run executed.
+                      Empty when the run ended before content was placed.
+                    maxLength: 512
+                    type: string
+                  type:
+                    description: Type is the source type this run executed.
+                    enum:
+                    - inline
+                    - git
+                    - bucket
+                    - oci
+                    type: string
+                required:
+                - type
+                type: object
             required:
             - phase
             type: object

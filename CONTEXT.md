@@ -46,6 +46,10 @@ _Avoid_: fetcher interface, loader
 
 ### Execution
 
+**Source Revision**:
+The immutable identifier of the exact test content a SyntheticTestRun executed, recorded at `status.source.revision` alongside `status.source.type`. Equal revisions mean identical test code. Content hash (`sha256:<hex>`) for inline, commit SHA for git, version/ETag or manifest hash for bucket, manifest digest for OCI. Empty when the run ended before content was placed.
+_Avoid_: version, ref, test hash
+
 **CronWorkflow**:
 The Argo Workflows object that implements the scheduled execution of a SyntheticTest. Owned and reconciled by the operator. One CronWorkflow per SyntheticTest.
 _Avoid_: scheduled workflow, cron job

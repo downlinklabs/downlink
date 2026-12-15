@@ -31,6 +31,15 @@ func requireRunnableSource(test *downlinkv1alpha1.SyntheticTest) error {
 	return nil
 }
 
+func sourceAnnotations(test *downlinkv1alpha1.SyntheticTest) map[string]string {
+	sourceType := test.Spec.Source.Type()
+	annotations := map[string]string{SourceTypeAnnotation: string(sourceType)}
+	if sourceType == downlinkv1alpha1.SourceTypeInline {
+		annotations[SourceRevisionAnnotation] = InlineRevision(test.Spec.Source.Inline)
+	}
+	return annotations
+}
+
 func serviceAccountName(test *downlinkv1alpha1.SyntheticTest) string {
 	if test.Spec.ServiceAccountName != nil && *test.Spec.ServiceAccountName != "" {
 		return *test.Spec.ServiceAccountName
@@ -75,6 +84,7 @@ func (b *DefaultWorkflowBuilder) BuildCronWorkflow(
 				Labels: map[string]string{
 					SyntheticTestLabel: test.Name,
 				},
+				Annotations: sourceAnnotations(test),
 			},
 			WorkflowSpec: workflowSpec,
 		},
@@ -97,13 +107,14 @@ func (b *DefaultWorkflowBuilder) BuildWorkflow(
 			Labels: map[string]string{
 				SyntheticTestLabel: test.Name,
 			},
+			Annotations: sourceAnnotations(test),
 		},
 		Spec: workflowSpec,
 	}, nil
 }
 
 func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *downlinkv1alpha1.SyntheticTest) wfv1.WorkflowSpec {
-	configMapName := test.Name + "-config"
+	configMapName := InlineSourceConfigMapName(test.Name, test.Spec.Source.Inline)
 
 	container := test.Spec.Container
 	if container.Image == "" && b.RunnerImage != "" {

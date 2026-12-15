@@ -26,11 +26,30 @@ type SyntheticTestRunSpec struct {
 	StartedAt    *metav1.Time `json:"startedAt,omitempty"`
 }
 
+// RunSource records where the test content of a single run came from.
+type RunSource struct {
+	// Type is the source type this run executed.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:Enum=inline;git;bucket;oci
+	Type SourceType `json:"type"`
+
+	// Revision is the immutable revision of the test content this run executed.
+	// Empty when the run ended before content was placed.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:MaxLength=512
+	Revision string `json:"revision,omitempty"`
+}
+
 type SyntheticTestRunStatus struct {
 	Phase       string       `json:"phase"` // Succeeded, Failed, Running
 	FinishedAt  *metav1.Time `json:"finishedAt,omitempty"`
 	Message     string       `json:"message,omitempty"`
 	ArtifactURL string       `json:"artifactURL,omitempty"`
+
+	// Source is the source of the test content this run executed.
+	// Absent on runs created before source tracking.
+	// +kubebuilder:validation:Optional
+	Source *RunSource `json:"source,omitempty"`
 }
 
 // +kubebuilder:object:root=true

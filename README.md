@@ -34,3 +34,16 @@ In this release only `inline` runs. A SyntheticTest using `git`, `bucket` or `oc
 Credentials never go in the SyntheticTest. Use workload identity through a ServiceAccount where the source supports it, and fall back to `secretRef`, which names a Secret in the same namespace.
 
 The full contract every source keeps is in [ADR 0011](decisions/0011-synthetictest-source-union.md).
+
+### Which code did a run execute?
+
+Every SyntheticTestRun records the source type and the immutable revision of the test code it ran. For inline sources, the revision is the SHA-256 of the inline code.
+
+```sh
+kubectl get synthetictestrun <run> -o jsonpath='{.status.source}'
+# {"revision":"sha256:9f86d0…","type":"inline"}
+
+curl -s -H "Authorization: Bearer $API_KEY" $API/api/v1/runs/<namespace>/<run> | jq '{sourceType, sourceRevision}'
+```
+
+When a probe starts failing, compare the revision of the last passing run with the first failing one. If they are equal, the test code did not change and the cause lies elsewhere. If they differ, the test changed. Runs created before an operator upgrade that added this have no source information, and the API returns `null` for both fields.

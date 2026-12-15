@@ -102,6 +102,50 @@ func TestListRuns_NullArtifactAndMessageSerializedCorrectly(t *testing.T) {
 	}
 }
 
+func TestListRuns_SourceFieldsSerialized(t *testing.T) {
+	sourceType, revision := "inline", "sha256:abc"
+	store := &fakeStore{
+		tests: []httpapi.SyntheticTestView{{Name: "t", Namespace: "ns"}},
+		runs: []httpapi.SyntheticTestRunView{
+			{Name: "r", TestName: "t", Phase: "Succeeded", SourceType: &sourceType, SourceRevision: &revision},
+		},
+	}
+	body := listRunsBody(t, store)
+	if !contains(body, `"sourceType":"inline"`) {
+		t.Errorf("expected sourceType:inline in %s", body)
+	}
+	if !contains(body, `"sourceRevision":"sha256:abc"`) {
+		t.Errorf("expected sourceRevision in %s", body)
+	}
+}
+
+func TestListRuns_NullSourceFieldsSerialized(t *testing.T) {
+	store := &fakeStore{
+		tests: []httpapi.SyntheticTestView{{Name: "t", Namespace: "ns"}},
+		runs:  []httpapi.SyntheticTestRunView{{Name: "r", TestName: "t", Phase: "Succeeded"}},
+	}
+	body := listRunsBody(t, store)
+	if !contains(body, `"sourceType":null`) {
+		t.Errorf("expected sourceType:null in %s", body)
+	}
+	if !contains(body, `"sourceRevision":null`) {
+		t.Errorf("expected sourceRevision:null in %s", body)
+	}
+}
+
+func listRunsBody(t *testing.T, store *fakeStore) string {
+	t.Helper()
+	r := buildRouter(store, "key", "c")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/tests/ns/t/runs", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 got %d", w.Code)
+	}
+	return w.Body.String()
+}
+
 func contains(s, sub string) bool {
 	return len(s) >= len(sub) && (s == sub || len(s) > 0 && containsStr(s, sub))
 }

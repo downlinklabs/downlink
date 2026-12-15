@@ -17,8 +17,11 @@ limitations under the License.
 package controller
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
+	"strconv"
 
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -32,6 +35,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+
+	"k8s.io/utils/ptr"
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
@@ -68,26 +73,7 @@ func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		return ctrl.Result{}, err
 	}
 
-	configMapName := syntheticTest.Name + "-config"
-	configMap := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      configMapName,
-			Namespace: syntheticTest.Namespace,
-		},
-		Data: map[string]string{
-			"test.spec.ts": syntheticTest.Spec.Source.Inline,
-		},
-	}
-
-	if err := ctrl.SetControllerReference(syntheticTest, configMap, r.Scheme); err != nil {
-		return ctrl.Result{}, err
-	}
-	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, configMap, func() error {
-		configMap.Data = map[string]string{
-			"test.spec.ts": syntheticTest.Spec.Source.Inline,
-		}
-		return ctrl.SetControllerReference(syntheticTest, configMap, r.Scheme)
-	}); err != nil {
+	if err := r.ensureInlineSourceConfigMap(ctx, syntheticTest); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -188,12 +174,93 @@ func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		return ctrl.Result{}, err
 	}
 
+	if err := r.pruneInlineSourceConfigMaps(ctx, syntheticTest); err != nil {
+		return ctrl.Result{}, err
+	}
+
 	if err := r.reconcileArtifactRepository(ctx, syntheticTest); err != nil {
 		return ctrl.Result{}, err
 	}
 
 	_ = log
 	return ctrl.Result{}, nil
+}
+
+const (
+	inlineSourceDataKey           = "test.spec.ts"
+	retainedPreviousInlineSources = 2
+)
+
+func (r *SyntheticTestReconciler) ensureInlineSourceConfigMap(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) error {
+	configMap := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      builder.InlineSourceConfigMapName(test.Name, test.Spec.Source.Inline),
+			Namespace: test.Namespace,
+			Labels:    map[string]string{builder.SyntheticTestLabel: test.Name},
+			Annotations: map[string]string{
+				builder.SourceGenerationAnnotation: strconv.FormatInt(test.Generation, 10),
+			},
+		},
+		Immutable: ptr.To(true),
+		Data:      map[string]string{inlineSourceDataKey: test.Spec.Source.Inline},
+	}
+	if err := ctrl.SetControllerReference(test, configMap, r.Scheme); err != nil {
+		return err
+	}
+	if err := r.Create(ctx, configMap); err != nil && !errors.IsAlreadyExists(err) {
+		return err
+	}
+	return nil
+}
+
+func (r *SyntheticTestReconciler) pruneInlineSourceConfigMaps(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) error {
+	list := &corev1.ConfigMapList{}
+	if err := r.List(ctx, list, client.InNamespace(test.Namespace),
+		client.MatchingLabels{builder.SyntheticTestLabel: test.Name}); err != nil {
+		return err
+	}
+
+	current := builder.InlineSourceConfigMapName(test.Name, test.Spec.Source.Inline)
+	previous := make([]corev1.ConfigMap, 0, len(list.Items))
+	for _, configMap := range list.Items {
+		if configMap.Name != current && metav1.IsControlledBy(&configMap, test) {
+			previous = append(previous, configMap)
+		}
+	}
+	slices.SortFunc(previous, func(a, b corev1.ConfigMap) int {
+		return cmp.Compare(sourceGeneration(b), sourceGeneration(a))
+	})
+
+	for i := retainedPreviousInlineSources; i < len(previous); i++ {
+		if err := r.Delete(ctx, &previous[i]); client.IgnoreNotFound(err) != nil {
+			return err
+		}
+	}
+
+	return r.deleteLegacyInlineConfigMap(ctx, test)
+}
+
+func (r *SyntheticTestReconciler) deleteLegacyInlineConfigMap(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) error {
+	legacy := &corev1.ConfigMap{}
+	err := r.Get(ctx, client.ObjectKey{Namespace: test.Namespace, Name: test.Name + "-config"}, legacy)
+	if errors.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !metav1.IsControlledBy(legacy, test) {
+		return nil
+	}
+	return client.IgnoreNotFound(r.Delete(ctx, legacy))
+}
+
+func sourceGeneration(configMap corev1.ConfigMap) int64 {
+	generation, err := strconv.ParseInt(configMap.Annotations[builder.SourceGenerationAnnotation], 10, 64)
+	if err != nil {
+		return -1
+	}
+	return generation
 }
 
 var supportedSourceTypes = map[downlinkv1alpha1.SourceType]bool{

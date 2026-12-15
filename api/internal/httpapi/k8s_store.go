@@ -133,5 +133,13 @@ func (s *k8sStore) projectRun(clusterID string, r *downlinkv1alpha1.SyntheticTes
 		msg := r.Status.Message
 		v.Message = &msg
 	}
+	if r.Status.Source != nil {
+		sourceType := string(r.Status.Source.Type)
+		v.SourceType = &sourceType
+		if r.Status.Source.Revision != "" {
+			revision := r.Status.Source.Revision
+			v.SourceRevision = &revision
+		}
+	}
 	return v
 }

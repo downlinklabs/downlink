@@ -105,6 +105,7 @@ func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	if url := artifactURL(workflow); url != "" {
 		run.Status.ArtifactURL = url
 	}
+	run.Status.Source = resolveRunSource(workflow)
 
 	if err := r.Status().Update(ctx, run); err != nil {
 		return ctrl.Result{}, err

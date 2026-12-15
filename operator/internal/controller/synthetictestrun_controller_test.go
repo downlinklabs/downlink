@@ -27,6 +27,7 @@ import (
 	dto "github.com/prometheus/client_model/go"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -615,5 +616,95 @@ var _ = Describe("SyntheticTestRun histogram emission", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(sampleCount(mfs, "synthetic_test_duration_seconds")).To(Equal(uint64(0)))
 		})
+	})
+})
+
+func makeCompletedWorkflowWithSource(name, testName string, phase wfv1.WorkflowPhase, revision string, withPodNode bool) *wfv1.Workflow {
+	finishedAt := metav1.NewTime(time.Now())
+	wf := makeCompletedWorkflow(name, testName, phase, &finishedAt)
+	wf.Annotations = map[string]string{builderpkg.SourceTypeAnnotation: string(downlinkv1alpha1.SourceTypeInline)}
+	if revision != "" {
+		wf.Annotations[builderpkg.SourceRevisionAnnotation] = revision
+	}
+	if withPodNode {
+		wf.Status.Nodes = wfv1.Nodes{name: wfv1.NodeStatus{ID: name, Name: name, Type: wfv1.NodeTypePod, Phase: wfv1.NodePhase(phase)}}
+	}
+	return wf
+}
+
+var _ = Describe("SyntheticTestRun source revision", func() {
+	ctx := context.Background()
+	const ns = testNamespace
+	revision := builderpkg.InlineRevision(sampleInline)
+
+	createTest := func(name string) {
+		st := newSyntheticTest(name, downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline})
+		Expect(k8sClient.Create(ctx, st)).To(Succeed())
+		DeferCleanup(func() { Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, st))).To(Succeed()) })
+	}
+
+	createWorkflow := func(wf *wfv1.Workflow) {
+		status := wf.Status
+		Expect(k8sClient.Create(ctx, wf)).To(Succeed())
+		wf.Status = status
+		Expect(k8sClient.Update(ctx, wf)).To(Succeed())
+		DeferCleanup(func() {
+			Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, wf))).To(Succeed())
+			run := &downlinkv1alpha1.SyntheticTestRun{ObjectMeta: metav1.ObjectMeta{Name: wf.Name, Namespace: ns}}
+			Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, run))).To(Succeed())
+		})
+	}
+
+	reconcileRun := func(name string) *downlinkv1alpha1.SyntheticTestRun {
+		_, h := newTestRegistry()
+		r := &SyntheticTestRunReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), ProbeHistogram: h}
+		_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: name, Namespace: ns}})
+		Expect(err).NotTo(HaveOccurred())
+		run := &downlinkv1alpha1.SyntheticTestRun{}
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: ns}, run)).To(Succeed())
+		return run
+	}
+
+	It("records the inline type and revision for a succeeded run", func() {
+		createTest("src-rev-succeeded")
+		createWorkflow(makeCompletedWorkflowWithSource("src-rev-succeeded-run", "src-rev-succeeded", wfv1.WorkflowSucceeded, revision, true))
+
+		run := reconcileRun("src-rev-succeeded-run")
+		Expect(run.Status.Source).To(Equal(&downlinkv1alpha1.RunSource{Type: downlinkv1alpha1.SourceTypeInline, Revision: revision}))
+	})
+
+	It("records the revision for a failed run whose content was placed", func() {
+		createTest("src-rev-failed")
+		createWorkflow(makeCompletedWorkflowWithSource("src-rev-failed-run", "src-rev-failed", wfv1.WorkflowFailed, revision, true))
+
+		run := reconcileRun("src-rev-failed-run")
+		Expect(run.Status.Source).To(Equal(&downlinkv1alpha1.RunSource{Type: downlinkv1alpha1.SourceTypeInline, Revision: revision}))
+	})
+
+	It("leaves the revision empty when the run ended before any pod existed", func() {
+		createTest("src-rev-no-pod")
+		createWorkflow(makeCompletedWorkflowWithSource("src-rev-no-pod-run", "src-rev-no-pod", wfv1.WorkflowFailed, revision, false))
+
+		run := reconcileRun("src-rev-no-pod-run")
+		Expect(run.Status.Source).To(Equal(&downlinkv1alpha1.RunSource{Type: downlinkv1alpha1.SourceTypeInline}))
+	})
+
+	It("records no source for a workflow created before source tracking", func() {
+		createTest("src-rev-legacy")
+		finishedAt := metav1.NewTime(time.Now())
+		createWorkflow(makeCompletedWorkflow("src-rev-legacy-run", "src-rev-legacy", wfv1.WorkflowSucceeded, &finishedAt))
+
+		run := reconcileRun("src-rev-legacy-run")
+		Expect(run.Status.Source).To(BeNil())
+	})
+
+	It("keeps the same source on re-reconcile", func() {
+		createTest("src-rev-idempotent")
+		createWorkflow(makeCompletedWorkflowWithSource("src-rev-idempotent-run", "src-rev-idempotent", wfv1.WorkflowSucceeded, revision, true))
+
+		first := reconcileRun("src-rev-idempotent-run")
+		second := reconcileRun("src-rev-idempotent-run")
+		Expect(second.Status.Source).To(Equal(first.Status.Source))
+		Expect(second.Status.Source.Revision).To(Equal(revision))
 	})
 })
