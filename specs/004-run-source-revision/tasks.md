@@ -175,7 +175,7 @@ description: "Task list for Record Resolved Source Revision on SyntheticTestRun 
 - [X] T028 [P] In `CONTEXT.md`, under `### Execution` (after **SyntheticTestRun**), add the term **Source Revision**: "The immutable identifier of the exact test content a SyntheticTestRun executed, recorded at `status.source.revision` alongside `status.source.type`. Equal revisions mean identical test code. Content hash for inline, commit SHA for git, version/ETag or manifest hash for bucket, manifest digest for OCI." Add `_Avoid_: version, ref, test hash`.
 - [X] T029 [P] In `README.md`, extend the "Test sources" section with "Which code did a run execute?". Show `kubectl get synthetictestrun <run> -o jsonpath='{.status.source}'` and the API `curl` from `specs/004-run-source-revision/quickstart.md` §5. Explain comparing the revisions of the last passing and first failing runs: if they're equal, the test didn't change. Note that runs from before the upgrade have no source information.
 - [X] T030 Run `make lint` in `operator/` and `go vet ./...` in `api/`. Fix any findings in files touched by this feature.
-- [ ] T031 Run `specs/004-run-source-revision/quickstart.md` §2–§6 against a kind cluster with Argo Workflows, the operator (`make deploy`) and the API server from this branch. Record each step's result in `specs/004-run-source-revision/quickstart-results.md`, following `specs/003-test-source-union/quickstart-results.md`.
+- [X] T031 Run `specs/004-run-source-revision/quickstart.md` §2–§6 against a kind cluster with Argo Workflows, the operator (`make deploy`) and the API server from this branch. Record each step's result in `specs/004-run-source-revision/quickstart-results.md`, following `specs/003-test-source-union/quickstart-results.md`.
 
 ---
 

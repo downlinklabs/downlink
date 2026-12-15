@@ -44,14 +44,14 @@ Expected: the run's `status.source.revision` matches the pre-edit hash.
 
 ```sh
 curl -s $API/api/v1/runs/<ns>/<run> | jq '{sourceType, sourceRevision}'
-curl -s $API/api/v1/tests/<ns>/<test>/runs | jq '.[] | {name, sourceType, sourceRevision}'
+curl -s $API/api/v1/tests/<ns>/<test>/runs | jq '.runs[] | {name, sourceType, sourceRevision}'
 ```
 
 Expected: the values match the CR status. A run created before the upgrade returns `null` for both and the request succeeds.
 
 ## 6. Revision present vs. empty on failures (FR-002, FR-003)
 
-Apply an inline SyntheticTest whose `spec.container.image` doesn't exist, and wait for the Workflow to fail.
+Apply an inline SyntheticTest whose `spec.container.image` doesn't exist (with `spec.container.name: playwright`, which the CRD requires once `container` is set), and run it. Argo leaves a pod in `ImagePullBackOff` running indefinitely, so end it with `kubectl patch workflow <wf> --type=merge -p '{"spec":{"shutdown":"Terminate"}}'`.
 
 Expected: `status.source.type: inline` and `revision` set. The pod was created and the source volume was mounted, so content was placed even though the test never ran (research R6).
 
