@@ -1,6 +1,9 @@
 schedules:
 - '*/5 * * * *'
 workflowMetadata:
+  annotations:
+    downlinklabs.io/source-revision: sha256:36a2d0a2bee3bf5b5b7759c052632881d340ca51a151d229510f969e07eebeed
+    downlinklabs.io/source-type: inline
   creationTimestamp: null
   labels:
     downlinklabs.io/synthetic-test: golden-inline
@@ -29,5 +32,5 @@ workflowSpec:
     outputs: {}
   volumes:
   - configMap:
-      name: golden-inline-config
+      name: golden-inline-source-36a2d0a2be
     name: golden-inline-source

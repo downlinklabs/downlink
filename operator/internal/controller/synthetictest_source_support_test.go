@@ -15,6 +15,7 @@ import (
 
 	wfv1 "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
+	builderpkg "github.com/downlinklabs/downlink/operator/pkg/builder"
 )
 
 var _ = Describe("SyntheticTest source support", func() {
@@ -77,8 +78,10 @@ var _ = Describe("SyntheticTest source support", func() {
 		Expect(cond.Message).To(ContainSubstring("git"))
 		Expect(apierrors.IsNotFound(cronWorkflowErr(st))).To(BeTrue())
 
-		configMapErr := k8sClient.Get(ctx, client.ObjectKey{Namespace: st.Namespace, Name: st.Name + "-config"}, &corev1.ConfigMap{})
-		Expect(apierrors.IsNotFound(configMapErr)).To(BeTrue())
+		configMaps := &corev1.ConfigMapList{}
+		Expect(k8sClient.List(ctx, configMaps, client.InNamespace(st.Namespace),
+			client.MatchingLabels{builderpkg.SyntheticTestLabel: st.Name})).To(Succeed())
+		Expect(configMaps.Items).To(BeEmpty())
 	})
 
 	It("removes the schedule when a test switches from inline to oci", func() {

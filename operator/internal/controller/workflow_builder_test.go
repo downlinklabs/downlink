@@ -65,6 +65,63 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 
 			Expect(cwSpec.Volumes).To(Equal(wfSpec.Volumes))
 		})
+
+		It("mounts the content-addressed inline source ConfigMap in both", func() {
+			expected := builderpkg.InlineSourceConfigMapName(test.Name, test.Spec.Source.Inline)
+
+			cw, err := builder.BuildCronWorkflow(context.Background(), test)
+			Expect(err).NotTo(HaveOccurred())
+			wf, err := builder.BuildWorkflow(context.Background(), test)
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(cw.Spec.WorkflowSpec.Volumes[0].ConfigMap.Name).To(Equal(expected))
+			Expect(wf.Spec.Volumes[0].ConfigMap.Name).To(Equal(expected))
+		})
+
+		It("keeps a workflow built before an edit pointing at the pre-edit content and revision", func() {
+			before, err := builder.BuildWorkflow(context.Background(), test)
+			Expect(err).NotTo(HaveOccurred())
+
+			edited := test.DeepCopy()
+			edited.Spec.Source.Inline = test.Spec.Source.Inline + "\n// edited"
+			after, err := builder.BuildWorkflow(context.Background(), edited)
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(before.Spec.Volumes[0].ConfigMap.Name).To(Equal(builderpkg.InlineSourceConfigMapName(test.Name, test.Spec.Source.Inline)))
+			Expect(before.Annotations[builderpkg.SourceRevisionAnnotation]).To(Equal(builderpkg.InlineRevision(test.Spec.Source.Inline)))
+			Expect(after.Spec.Volumes[0].ConfigMap.Name).NotTo(Equal(before.Spec.Volumes[0].ConfigMap.Name))
+			Expect(after.Annotations[builderpkg.SourceRevisionAnnotation]).NotTo(Equal(before.Annotations[builderpkg.SourceRevisionAnnotation]))
+		})
+	})
+
+	Describe("source annotations", func() {
+		It("declares the inline source type and revision on every workflow the CronWorkflow spawns", func() {
+			cw, err := builder.BuildCronWorkflow(context.Background(), test)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cw.Spec.WorkflowMetadata.Annotations).To(Equal(map[string]string{
+				builderpkg.SourceTypeAnnotation:     string(downlinkv1alpha1.SourceTypeInline),
+				builderpkg.SourceRevisionAnnotation: builderpkg.InlineRevision(test.Spec.Source.Inline),
+			}))
+			Expect(cw.Spec.WorkflowMetadata.Labels).To(Equal(map[string]string{builderpkg.SyntheticTestLabel: test.Name}))
+		})
+
+		It("declares the inline source type and revision on an on-demand workflow", func() {
+			wf, err := builder.BuildWorkflow(context.Background(), test)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(wf.Annotations).To(Equal(map[string]string{
+				builderpkg.SourceTypeAnnotation:     string(downlinkv1alpha1.SourceTypeInline),
+				builderpkg.SourceRevisionAnnotation: builderpkg.InlineRevision(test.Spec.Source.Inline),
+			}))
+			Expect(wf.Labels).To(Equal(map[string]string{builderpkg.SyntheticTestLabel: test.Name}))
+		})
+
+		It("declares different revisions for different inline content", func() {
+			first, err := builder.BuildWorkflow(context.Background(), newSyntheticTest("rev-a", downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline}))
+			Expect(err).NotTo(HaveOccurred())
+			second, err := builder.BuildWorkflow(context.Background(), newSyntheticTest("rev-b", downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline + "\n"}))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(first.Annotations[builderpkg.SourceRevisionAnnotation]).NotTo(Equal(second.Annotations[builderpkg.SourceRevisionAnnotation]))
+		})
 	})
 
 	Describe("BuildWorkflow", func() {

@@ -28,15 +28,17 @@ type SyntheticTestView struct {
 }
 
 type SyntheticTestRunView struct {
-	Cluster     string     `json:"cluster"`
-	Namespace   string     `json:"namespace"`
-	Name        string     `json:"name"`
-	TestName    string     `json:"testName"`
-	Phase       string     `json:"phase"`
-	StartedAt   *time.Time `json:"startedAt"`
-	FinishedAt  *time.Time `json:"finishedAt"`
-	ArtifactURL *string    `json:"artifactUrl"`
-	Message     *string    `json:"message"`
+	Cluster        string     `json:"cluster"`
+	Namespace      string     `json:"namespace"`
+	Name           string     `json:"name"`
+	TestName       string     `json:"testName"`
+	Phase          string     `json:"phase"`
+	StartedAt      *time.Time `json:"startedAt"`
+	FinishedAt     *time.Time `json:"finishedAt"`
+	ArtifactURL    *string    `json:"artifactUrl"`
+	Message        *string    `json:"message"`
+	SourceType     *string    `json:"sourceType"`
+	SourceRevision *string    `json:"sourceRevision"`
 }
 
 type TriggerResult struct {

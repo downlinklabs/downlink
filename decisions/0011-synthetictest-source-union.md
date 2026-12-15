@@ -4,7 +4,7 @@ Date: 2026-12-10
 
 ## Status
 
-Accepted. Amends [0008](0008-configmap-as-inline-test-source.md).
+Accepted. Amends [0008](0008-configmap-as-inline-test-source.md). Amended 2026-12-14 (#16): how a revision is reported and recorded.
 
 ## Context
 
@@ -40,7 +40,12 @@ Every source type, current and future, MUST meet this contract.
    | `bucket` | Object version/generation or ETag of the fetched content |
    | `oci` | Manifest digest (`sha256:<hex>`) |
 
-   #16 decides how the revision is recorded on `SyntheticTestRun.status`.
+   A source reports its revision through one of two channels:
+
+   - **Declared**: `WorkflowBuilder` sets the Workflow annotation `downlinklabs.io/source-revision` when the spec alone pins the content immutably (inline content hash, or an OCI reference pinned by digest).
+   - **Reported**: a fetch step emits an Argo output parameter named `source-revision` once it knows the resolved revision (git branch to commit SHA, bucket prefix to manifest hash, OCI tag to digest). A reported revision takes precedence over a declared one. A fetch step that fails MUST NOT emit it.
+
+   `WorkflowBuilder` also sets `downlinklabs.io/source-type` on every Workflow. When the Workflow completes, the operator records both on `SyntheticTestRun.status.source.type` and `.revision`, with no source-type-specific code. The revision is never a mutable name (branch, tag, `latest`). It is left empty when the run ended before content was placed: no reported revision, and for a declared one, no test pod was created. Two runs with the same type and revision executed byte-identical test content. Runs created before this was added have no `status.source` and are not backfilled.
 3. **Finish with a clear outcome.** The source either succeeds (tests placed, revision reported) or fails with an error from a classified set (for example not found, unauthorized, unreachable), which #17 defines. A failed fetch MUST NOT start the test step, and it MUST be distinguishable from a test failure.
 
 ### Non-obligations
