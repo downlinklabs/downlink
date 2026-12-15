@@ -245,7 +245,7 @@ description: "Task list for Test Source Union on SyntheticTest (issue #15)"
   - SyntheticTests with an empty or missing `source` are now rejected; they never ran before
   - `git`, `bucket` and `oci` are schema-only in this release
 - [X] T038 Run `make lint` and `make test` in `operator/`. Fix any lint findings in the files touched by this feature.
-- [ ] T039 Run the cluster scenarios in `specs/003-test-source-union/quickstart.md` §2–§5 against a kind cluster with Argo Workflows (`make install`, `make run`). Record the results (pass/fail per section) in the PR description.
+- [X] T039 Run the cluster scenarios in `specs/003-test-source-union/quickstart.md` §2–§5 against a kind cluster with Argo Workflows (`make install`, `make run`). Record the results (pass/fail per section) in the PR description.
 
 ---
 
