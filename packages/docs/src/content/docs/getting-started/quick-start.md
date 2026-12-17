@@ -77,6 +77,15 @@ source:
     });
 ```
 
+## View results in Grafana
+
+Once runs are flowing, import the **Synthetic Tests** dashboard to see pass rate, p99 duration and step timings for every test:
+
+![The Synthetic Tests dashboard in Grafana](../../../assets/grafana.png)
+
+See the [Grafana dashboard guide](/guides/grafana-dashboard/) for setup.
+
 ## Next steps
 
+- Set up the [Grafana dashboard](/guides/grafana-dashboard/)
 - Enable [artifact storage](/getting-started/installation/#enable-artifact-storage) to capture screenshots and traces on failure
