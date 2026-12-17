@@ -46,7 +46,16 @@ Every source type, current and future, MUST meet this contract.
    - **Reported**: a fetch step emits an Argo output parameter named `source-revision` once it knows the resolved revision (git branch to commit SHA, bucket prefix to manifest hash, OCI tag to digest). A reported revision takes precedence over a declared one. A fetch step that fails MUST NOT emit it.
 
    `WorkflowBuilder` also sets `downlinklabs.io/source-type` on every Workflow. When the Workflow completes, the operator records both on `SyntheticTestRun.status.source.type` and `.revision`, with no source-type-specific code. The revision is never a mutable name (branch, tag, `latest`). It is left empty when the run ended before content was placed: no reported revision, and for a declared one, no test pod was created. Two runs with the same type and revision executed byte-identical test content. Runs created before this was added have no `status.source` and are not backfilled.
-3. **Finish with a clear outcome.** The source either succeeds (tests placed, revision reported) or fails with an error from a classified set (for example not found, unauthorized, unreachable), which #17 defines. A failed fetch MUST NOT start the test step, and it MUST be distinguishable from a test failure.
+3. **Finish with a clear outcome.** The source either succeeds (tests placed, revision reported) or fails with a reason from this fixed set: `Unauthorized`, `NotFound`, `Timeout`, `Unreachable`, `InvalidBundle`, `UnsupportedMediaType`, `Unknown`. A failed fetch MUST NOT start the test step, and it MUST be distinguishable from a test failure.
+
+   A source makes its failure recognisable in one of two shapes:
+
+   - **Dedicated fetch step.** The step's template is named `fetch-source`, and the test step depends on it succeeding. On failure it writes `source-fetch-reason` (and optionally `source-fetch-message`) as Argo output parameters, then exits non-zero. A failed `fetch-source` step that reports nothing is still a fetch failure; its reason is inferred from the Argo message or set to `Unknown`.
+   - **Input artifact on the test pod.** Tests are an Argo input artifact on the `run` template. The operator recognises Argo's artifact-loading failure message on that node and maps it to a reason. A fetcher using this shape MUST add captured Argo messages for its provider's common failures to `operator/internal/controller/testdata/argo-messages/`, with the reason each must map to.
+
+   Precedence: a reported `source-fetch-reason` on any node, then a failed `fetch-source` node, then an input-artifact failure on the `run` node. An unrecognised reported reason is recorded as `Unknown`.
+
+   A fetch-failed run ends in the SyntheticTestRun phase `SourceFetchFailed`, with `status.fetchFailure.{reason,message}` (the message stripped of credentials and URL query strings), an empty `status.source.revision` even when a revision was declared, no probe histogram observation, and one increment of `synthetic_source_fetch_failures_total`. Inline sources are not fetched and never produce it.
 
 ### Non-obligations
 

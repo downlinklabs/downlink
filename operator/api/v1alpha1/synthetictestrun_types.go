@@ -40,8 +40,45 @@ type RunSource struct {
 	Revision string `json:"revision,omitempty"`
 }
 
+const PhaseSourceFetchFailed = "SourceFetchFailed"
+
+// FetchFailureReason classifies why a run's test source could not be fetched.
+type FetchFailureReason string
+
+const (
+	FetchFailureUnauthorized         FetchFailureReason = "Unauthorized"
+	FetchFailureNotFound             FetchFailureReason = "NotFound"
+	FetchFailureTimeout              FetchFailureReason = "Timeout"
+	FetchFailureUnreachable          FetchFailureReason = "Unreachable"
+	FetchFailureInvalidBundle        FetchFailureReason = "InvalidBundle"
+	FetchFailureUnsupportedMediaType FetchFailureReason = "UnsupportedMediaType"
+	FetchFailureUnknown              FetchFailureReason = "Unknown"
+)
+
+func (r FetchFailureReason) IsKnown() bool {
+	switch r {
+	case FetchFailureUnauthorized, FetchFailureNotFound, FetchFailureTimeout, FetchFailureUnreachable,
+		FetchFailureInvalidBundle, FetchFailureUnsupportedMediaType, FetchFailureUnknown:
+		return true
+	}
+	return false
+}
+
+// FetchFailure records why a run's test source could not be fetched.
+type FetchFailure struct {
+	// Reason is why the run's test source could not be fetched.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:Enum=Unauthorized;NotFound;Timeout;Unreachable;InvalidBundle;UnsupportedMediaType;Unknown
+	Reason FetchFailureReason `json:"reason"`
+
+	// Message is a short, secret-free description of the fetch failure.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:MaxLength=1024
+	Message string `json:"message,omitempty"`
+}
+
 type SyntheticTestRunStatus struct {
-	Phase       string       `json:"phase"` // Succeeded, Failed, Running
+	Phase       string       `json:"phase"` // Succeeded, Failed, Error, Running, SourceFetchFailed
 	FinishedAt  *metav1.Time `json:"finishedAt,omitempty"`
 	Message     string       `json:"message,omitempty"`
 	ArtifactURL string       `json:"artifactURL,omitempty"`
@@ -50,6 +87,11 @@ type SyntheticTestRunStatus struct {
 	// Absent on runs created before source tracking.
 	// +kubebuilder:validation:Optional
 	Source *RunSource `json:"source,omitempty"`
+
+	// FetchFailure explains why the test source could not be fetched.
+	// Present only when phase is SourceFetchFailed.
+	// +kubebuilder:validation:Optional
+	FetchFailure *FetchFailure `json:"fetchFailure,omitempty"`
 }
 
 // +kubebuilder:object:root=true

@@ -20,6 +20,9 @@ func resolveRunSource(workflow *wfv1.Workflow) *downlinkv1alpha1.RunSource {
 }
 
 func resolveRevision(workflow *wfv1.Workflow) string {
+	if classifyFetchFailure(workflow) != nil {
+		return ""
+	}
 	if reported := fetchReportedRevision(workflow); reported != "" {
 		return reported
 	}

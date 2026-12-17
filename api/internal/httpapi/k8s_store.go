@@ -141,5 +141,13 @@ func (s *k8sStore) projectRun(clusterID string, r *downlinkv1alpha1.SyntheticTes
 			v.SourceRevision = &revision
 		}
 	}
+	if r.Status.FetchFailure != nil {
+		reason := string(r.Status.FetchFailure.Reason)
+		v.FetchFailureReason = &reason
+		if r.Status.FetchFailure.Message != "" {
+			message := r.Status.FetchFailure.Message
+			v.FetchFailureMessage = &message
+		}
+	}
 	return v
 }

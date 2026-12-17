@@ -1,0 +1,13 @@
+# Provisional seeds until replaced with text captured from Argo v3.7 (tasks.md T029).
+provisional: true
+messages:
+  s3-missing-key.txt: NotFound
+  s3-access-denied.txt: Unauthorized
+  s3-bad-credentials.txt: Unauthorized
+  s3-endpoint-down.txt: Unreachable
+  s3-io-timeout.txt: Timeout
+  s3-corrupt-archive.txt: InvalidBundle
+  oci-media-type.txt: UnsupportedMediaType
+  test-failure-exit-code.txt: none
+  pod-deadline.txt: none
+  s3-output-upload-failed.txt: none

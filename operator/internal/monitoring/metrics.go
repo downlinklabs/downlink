@@ -10,9 +10,13 @@ const (
 	LabelTestSuite   = "test_suite"
 	LabelStatus      = "status"
 	LabelEnvironment = "environment"
+	LabelSourceType  = "source_type"
+	LabelReason      = "reason"
 )
 
 var ProbeLabelNames = []string{LabelTestName, LabelTestSuite, LabelStatus, LabelEnvironment}
+
+var FetchFailureLabelNames = []string{LabelTestName, LabelTestSuite, LabelEnvironment, LabelSourceType, LabelReason}
 
 var probeHistogram = prometheus.NewHistogramVec(
 	prometheus.HistogramOpts{
@@ -23,8 +27,20 @@ var probeHistogram = prometheus.NewHistogramVec(
 	ProbeLabelNames,
 )
 
+var fetchFailureCounter = prometheus.NewCounterVec(
+	prometheus.CounterOpts{
+		Name: "synthetic_source_fetch_failures_total",
+		Help: "Synthetic test runs that ended because their test source could not be fetched",
+	},
+	FetchFailureLabelNames,
+)
+
 func init() {
-	ctrlmetrics.Registry.MustRegister(probeHistogram)
+	ctrlmetrics.Registry.MustRegister(probeHistogram, fetchFailureCounter)
+}
+
+func NewFetchFailureCounter() *prometheus.CounterVec {
+	return fetchFailureCounter
 }
 
 func NewProbeHistogram() prometheus.ObserverVec {

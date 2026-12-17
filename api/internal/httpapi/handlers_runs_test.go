@@ -158,3 +158,52 @@ func containsStr(s, sub string) bool {
 	}
 	return false
 }
+
+func TestListRuns_FetchFailureFieldsSerialized(t *testing.T) {
+	reason, message := "NotFound", "m"
+	store := &fakeStore{
+		tests: []httpapi.SyntheticTestView{{Name: "t", Namespace: "ns"}},
+		runs: []httpapi.SyntheticTestRunView{
+			{Name: "r1", TestName: "t", Phase: "SourceFetchFailed", FetchFailureReason: &reason, FetchFailureMessage: &message},
+			{Name: "r2", TestName: "t", Phase: "Succeeded"},
+		},
+	}
+	r := buildRouter(store, "key", "c")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/tests/ns/t/runs", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 got %d", w.Code)
+	}
+	body := w.Body.String()
+	for _, want := range []string{`"fetchFailureReason":"NotFound"`, `"fetchFailureMessage":"m"`, `"fetchFailureReason":null`, `"fetchFailureMessage":null`} {
+		if !contains(body, want) {
+			t.Errorf("expected %s in %s", want, body)
+		}
+	}
+}
+
+func TestGetRun_FetchFailureFieldsSerialized(t *testing.T) {
+	reason, message := "Unauthorized", "token rejected"
+	store := &fakeStore{
+		runs: []httpapi.SyntheticTestRunView{{Name: "run-abc", Namespace: "ns", Phase: "SourceFetchFailed",
+			FetchFailureReason: &reason, FetchFailureMessage: &message}},
+	}
+	r := buildRouter(store, "key", "c")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/runs/ns/run-abc", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 got %d: %s", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	for _, want := range []string{`"phase":"SourceFetchFailed"`, `"fetchFailureReason":"Unauthorized"`, `"fetchFailureMessage":"token rejected"`} {
+		if !contains(body, want) {
+			t.Errorf("expected %s in %s", want, body)
+		}
+	}
+}

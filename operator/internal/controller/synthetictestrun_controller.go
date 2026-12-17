@@ -46,9 +46,19 @@ import (
 
 type SyntheticTestRunReconciler struct {
 	client.Client
-	Scheme         *runtime.Scheme
-	ProbeHistogram prometheus.ObserverVec
+	Scheme              *runtime.Scheme
+	ProbeHistogram      prometheus.ObserverVec
+	FetchFailureCounter interface {
+		With(prometheus.Labels) prometheus.Counter
+	}
 }
+
+const (
+	probeMetricObservedAnnotation  = "downlinklabs.io/probe-metric-observed"
+	fetchFailureObservedAnnotation = "downlinklabs.io/fetch-failure-observed"
+	observedAnnotationValue        = "true"
+	unknownLabelValue              = "unknown"
+)
 
 func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
@@ -96,8 +106,14 @@ func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 	// run is now either the just-created object (populated by the API server response) or the fetched existing one.
 
+	fetchFailure := classifyFetchFailure(workflow)
 	run.Status.Phase = string(workflow.Status.Phase)
 	run.Status.Message = workflow.Status.Message
+	run.Status.FetchFailure = fetchFailure
+	if fetchFailure != nil {
+		run.Status.Phase = downlinkv1alpha1.PhaseSourceFetchFailed
+		run.Status.Message = fetchFailure.Message
+	}
 	if !workflow.Status.FinishedAt.IsZero() {
 		t := workflow.Status.FinishedAt.DeepCopy()
 		run.Status.FinishedAt = t
@@ -117,13 +133,17 @@ func (r *SyntheticTestRunReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 	environment := syntheticTest.Labels["downlinklabs.io/environment"]
 	if environment == "" {
-		environment = "unknown"
+		environment = unknownLabelValue
 	}
 	testSuite := syntheticTest.Labels["downlinklabs.io/test-suite"]
 	if testSuite == "" {
-		testSuite = "unknown"
+		testSuite = unknownLabelValue
 	}
-	if err := r.observeProbeMetric(ctx, run, testName, testSuite, status, environment); err != nil {
+	if fetchFailure != nil {
+		if err := r.observeFetchFailure(ctx, run, testName, testSuite, environment); err != nil {
+			return ctrl.Result{}, err
+		}
+	} else if err := r.observeProbeMetric(ctx, run, testName, testSuite, status, environment); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -171,8 +191,26 @@ func artifactURL(workflow *wfv1.Workflow) string {
 	return ""
 }
 
+func (r *SyntheticTestRunReconciler) observeFetchFailure(ctx context.Context, run *downlinkv1alpha1.SyntheticTestRun, testName, testSuite, environment string) error {
+	if run.Annotations[fetchFailureObservedAnnotation] == observedAnnotationValue {
+		return nil
+	}
+	sourceType := ""
+	if run.Status.Source != nil {
+		sourceType = string(run.Status.Source.Type)
+	}
+	r.FetchFailureCounter.With(prometheus.Labels{
+		monitoring.LabelTestName:    testName,
+		monitoring.LabelTestSuite:   testSuite,
+		monitoring.LabelEnvironment: environment,
+		monitoring.LabelSourceType:  sourceType,
+		monitoring.LabelReason:      string(run.Status.FetchFailure.Reason),
+	}).Inc()
+	return r.markObserved(ctx, run, fetchFailureObservedAnnotation)
+}
+
 func (r *SyntheticTestRunReconciler) observeProbeMetric(ctx context.Context, run *downlinkv1alpha1.SyntheticTestRun, testName, testSuite, status, environment string) error {
-	if run.Annotations["downlinklabs.io/probe-metric-observed"] == "true" {
+	if run.Annotations[probeMetricObservedAnnotation] == observedAnnotationValue {
 		return nil
 	}
 	if run.Status.FinishedAt == nil || run.Spec.StartedAt == nil {
@@ -185,13 +223,15 @@ func (r *SyntheticTestRunReconciler) observeProbeMetric(ctx context.Context, run
 		monitoring.LabelStatus:      status,
 		monitoring.LabelEnvironment: environment,
 	}).Observe(duration)
+	return r.markObserved(ctx, run, probeMetricObservedAnnotation)
+}
 
-	base := run.DeepCopy()
-	patch := client.MergeFrom(base)
+func (r *SyntheticTestRunReconciler) markObserved(ctx context.Context, run *downlinkv1alpha1.SyntheticTestRun, annotation string) error {
+	patch := client.MergeFrom(run.DeepCopy())
 	if run.Annotations == nil {
 		run.Annotations = make(map[string]string)
 	}
-	run.Annotations["downlinklabs.io/probe-metric-observed"] = "true"
+	run.Annotations[annotation] = observedAnnotationValue
 	return r.Patch(ctx, run, patch)
 }
 

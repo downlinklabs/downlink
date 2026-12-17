@@ -11,6 +11,11 @@ const (
 	SourceGenerationAnnotation = "downlinklabs.io/source-generation"
 	SourceRevisionParameter    = "source-revision"
 
+	SourceFetchTemplate         = "fetch-source"
+	TestRunTemplate             = "run"
+	SourceFetchReasonParameter  = "source-fetch-reason"
+	SourceFetchMessageParameter = "source-fetch-message"
+
 	maxConfigMapNameLength      = 253
 	inlineSourceNameDigestChars = 10
 	inlineSourceNameInfix       = "-source-"

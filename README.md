@@ -47,3 +47,7 @@ curl -s -H "Authorization: Bearer $API_KEY" $API/api/v1/runs/<namespace>/<run> |
 ```
 
 When a probe starts failing, compare the revision of the last passing run with the first failing one. If they are equal, the test code did not change and the cause lies elsewhere. If they differ, the test changed. Runs created before an operator upgrade that added this have no source information, and the API returns `null` for both fields.
+
+### When the source can't be fetched
+
+If a run cannot fetch its tests (bad credentials, missing object, storage down), the SyntheticTestRun ends in the phase `SourceFetchFailed` with a reason such as `Unauthorized` or `Unreachable`, instead of `Failed`. Fetch failures are kept out of the probe metrics and counted on `synthetic_source_fetch_failures_total`, so a storage outage does not look like an application outage. See the [fetch failures guide](packages/docs/src/content/docs/guides/fetch-failures.md) for the reasons and recommended alerting.
