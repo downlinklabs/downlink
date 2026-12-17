@@ -27,22 +27,22 @@ A run that matches none of these is not a fetch failure and keeps today's phase.
 
 ## R3. Inferring a reason from an Argo message
 
-**Decision**: A pure function `reasonFromMessage(string) (FetchFailureReason, bool)` maps Argo node messages to reasons with an ordered, case-insensitive substring table. `bool` is false when the message does not look like a fetch error at all; channel 3 only fires when it is true. Starting table:
+**Decision**: A pure function `reasonFromMessage(string) (FetchFailureReason, bool)` maps Argo node messages to reasons with an ordered, case-insensitive substring table. `bool` is false when the message matches no row. Table (rows marked † were added from messages captured on the lab, 2026-12-17):
 
 | Reason | Matches (examples) |
 |--------|--------------------|
-| `Timeout` | `deadline exceeded`, `i/o timeout`, `context deadline`, `timed out` |
+| `Timeout` | `deadline exceeded`, `i/o timeout`, `context deadline`, `timed out`, `longer than the specified deadline` † |
 | `Unreachable` | `no such host`, `connection refused`, `network is unreachable`, `dial tcp` |
-| `Unauthorized` | `AccessDenied`, `403`, `401`, `authentication required`, `permission denied`, `InvalidAccessKeyId`, `SignatureDoesNotMatch` |
+| `Unauthorized` | `AccessDenied`, `403`, `401`, `authentication required`, `permission denied`, `InvalidAccessKeyId`, `SignatureDoesNotMatch`, `signature we calculated does not match` † |
 | `NotFound` | `NoSuchKey`, `NoSuchBucket`, `404`, `not found`, `repository not found`, `couldn't find remote ref` |
-| `InvalidBundle` | `gzip: invalid header`, `tar:`, `unexpected EOF` (during extract) |
+| `InvalidBundle` | `gzip: invalid header`, `tar:`, `unexpected EOF` (during extract), `illegal file path` † |
 | `UnsupportedMediaType` | `unsupported media type` |
 
-Channel 3 additionally requires the message to carry Argo's artifact-loading marker (for example `failed to load artifacts` / `artifact`). The exact markers and messages are captured from a real Argo v3.7 cluster (quickstart step 5) into `operator/internal/controller/testdata/argo-messages.yaml` and the table is unit-tested against those fixtures. #18 and #19 add their own captured fixtures and table rows; the table is data, so adding rows changes no control flow (Open/Closed).
+**Revised after the lab run (2026-12-17).** Channel 3 originally required artifact-loading wording in the message. Argo v3.7.9's real text (`artifact tests failed to load: …`) matched none of the planned markers, so wording is no longer used to decide *whether* a run is a fetch failure. Channel 3 now fires when the `run` template declares input artifacts **and** its failed node's message starts with `init:`. Argo prefixes failures with the failing container's name: `init` loads input artifacts, `main` runs the tests, and `wait` uploads outputs. The table only picks the reason; an unrecognised `init` failure is `Unknown`. Requiring declared input artifacts keeps inline runs, which have none, from ever matching. The captured messages live in `operator/internal/controller/testdata/argo-messages.yaml`, and the classifier is unit-tested against them. #18 and #19 add their own captured fixtures and table rows; the table is data, so adding rows changes no control flow (Open/Closed).
 
 **Rationale**: Argo surfaces artifact errors only as text. Pinning the table to captured fixtures keeps it honest. `Unknown` is always safe.
 
-**Known limit**: if the whole Workflow hits its deadline while an input artifact is still downloading, Argo's message is the generic pod-deadline text with no artifact marker, which is identical to a test that ran too long. Channel 3 cannot tell them apart without reading the Pod, so that case stays `Failed`. A deadline hit inside a `fetch-source` step (channel 2) is classified `Timeout`. Artifact downloads that time out on their own (`i/o timeout`) carry the marker and are classified `Timeout`.
+**Known limit**: if the whole Workflow hits its deadline while an input artifact is still downloading, Argo's message is the generic pod-deadline text without an `init:` prefix, identical to a test that ran too long (confirmed on the lab). Channel 3 cannot tell them apart without reading the Pod, so that case stays `Failed`. A deadline hit inside a `fetch-source` step (channel 2) is classified `Timeout`. Artifact downloads that time out on their own fail in `init` and are classified `Timeout` when the message contains `i/o timeout` or similar.
 
 **Alternatives considered**: regexes per provider (harder to read, no gain); passing Argo messages through raw (#19 explicitly rejects this).
 

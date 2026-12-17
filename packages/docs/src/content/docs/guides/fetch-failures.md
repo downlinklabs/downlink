@@ -53,7 +53,7 @@ From the cluster:
 ```sh
 kubectl get synthetictestrun <run> -o jsonpath='{.status.phase}{"\n"}{.status.fetchFailure}{"\n"}'
 # SourceFetchFailed
-# {"message":"failed to load artifacts: ... NoSuchKey ...","reason":"NotFound"}
+# {"message":"init: Error (exit code 64): artifact tests failed to load: The specified key does not exist.","reason":"NotFound"}
 ```
 
 From the API server, every run includes `fetchFailureReason` and `fetchFailureMessage`. Both are `null` unless the phase is `SourceFetchFailed`:

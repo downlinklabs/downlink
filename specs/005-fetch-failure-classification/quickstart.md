@@ -6,7 +6,7 @@ Only inline sources run today, so fetch failures are produced with hand-written 
 
 ## Prerequisites
 
-- A kind (or similar) cluster with Argo Workflows v3.7 and MinIO (or any S3-compatible store reachable from the cluster), and the operator and API server from this branch deployed (`make deploy` from `operator/`).
+- A kind (or similar) cluster with Argo Workflows v3.7 and an S3-compatible store reachable from the cluster. MinIO no longer publishes community images; the lab run used Versity Gateway (`docker.io/versity/versitygw`), which enforces credentials, and the operator and API server from this branch deployed (`make deploy` from `operator/`).
 - An inline SyntheticTest named `probe` in namespace `default` (any passing test).
 - `kubectl`, `argo`, `jq`, `curl`.
 
@@ -51,16 +51,18 @@ Submit Workflows whose `run` template has an S3 input artifact, annotated `downl
 | Missing key | key that does not exist | `NotFound` |
 | Bad credentials | Secret with a wrong secret key | `Unauthorized` |
 | Endpoint down | endpoint `nonexistent.invalid:9000` | `Unreachable` |
-| Corrupt archive | key holding a non-gzip file declared as `.tgz` | `InvalidBundle` |
+| Bad archive layout | `.tgz` created with `tar czf x.tgz -C dir .` (contains a `./` entry) | `InvalidBundle` |
+
+A non-gzip file is **not** an error: Argo saves it as a plain file and the run continues, so it surfaces later as a test failure. That matches ADR 0011's non-obligation that sources do not validate content.
 
 For each, copy `argo get <workflow> -o json | jq -r '.status.nodes[] | select(.templateName=="run") | .message'` into the matching `s3-<case>` entry's `message` in `operator/internal/controller/testdata/argo-messages.yaml` (as a `|-` literal block, verbatim) and re-run step 1 so the table is tested against the real text.
 
-Expected: each SyntheticTestRun has `phase: SourceFetchFailed` and the expected reason. Messages contain no access key, secret, or query string.
+Expected: each SyntheticTestRun has `phase: SourceFetchFailed` and the expected reason. Messages contain no access key, secret, or query string. Every captured message starts with `init:`. For comparison, a failing test reports `main: Error (exit code 1)` and a failed report upload reports `wait: …`; neither is a fetch failure.
 
 ## 6. Metric (US3, SC-005)
 
 ```sh
-kubectl -n <release-namespace> port-forward svc/<release>-metrics <metrics-port> &
+kubectl -n <release-namespace> port-forward pod/<operator-pod> <metrics-port> &   # not svc/<release>-metrics or deploy/<release>: their selectors also match the API pod
 curl -s localhost:<metrics-port>/metrics | grep -E 'synthetic_source_fetch_failures_total|synthetic_test_duration_seconds_count'
 ```
 

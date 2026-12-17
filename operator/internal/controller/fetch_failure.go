@@ -19,17 +19,19 @@ type reasonRule struct {
 }
 
 var reasonRules = []reasonRule{
-	{downlinkv1alpha1.FetchFailureTimeout, []string{"deadline exceeded", "i/o timeout", "context deadline", "timed out"}},
+	{downlinkv1alpha1.FetchFailureTimeout, []string{"deadline exceeded", "i/o timeout", "context deadline", "timed out",
+		"longer than the specified deadline"}},
 	{downlinkv1alpha1.FetchFailureUnreachable, []string{"no such host", "connection refused", "network is unreachable", "dial tcp"}},
 	{downlinkv1alpha1.FetchFailureUnauthorized, []string{"accessdenied", "access denied", "403", "401", "authentication required",
-		"permission denied", "invalidaccesskeyid", "signaturedoesnotmatch", "unauthorized", "forbidden"}},
+		"permission denied", "invalidaccesskeyid", "signaturedoesnotmatch", "signature we calculated does not match",
+		"unauthorized", "forbidden"}},
 	{downlinkv1alpha1.FetchFailureNotFound, []string{"nosuchkey", "nosuchbucket", "404", "not found", "does not exist",
 		"couldn't find remote ref"}},
-	{downlinkv1alpha1.FetchFailureInvalidBundle, []string{"gzip: invalid header", "tar:", "unexpected eof"}},
+	{downlinkv1alpha1.FetchFailureInvalidBundle, []string{"gzip: invalid header", "tar:", "unexpected eof", "illegal file path"}},
 	{downlinkv1alpha1.FetchFailureUnsupportedMediaType, []string{"unsupported media type"}},
 }
 
-var artifactLoadMarkers = []string{"load artifact", "loading artifact", "download artifact", "downloading artifact"}
+const argoInitContainerPrefix = "init:"
 
 var (
 	urlPattern        = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>]+`)
@@ -43,7 +45,7 @@ func classifyFetchFailure(workflow *wfv1.Workflow) *downlinkv1alpha1.FetchFailur
 		failure = failedFetchStep(nodes)
 	}
 	if failure == nil {
-		failure = failedArtifactLoad(nodes)
+		failure = failedArtifactLoad(workflow, nodes)
 	}
 	if failure != nil {
 		failure.Message = sanitiseFetchMessage(failure.Message)
@@ -93,21 +95,31 @@ func failedFetchStep(nodes []wfv1.NodeStatus) *downlinkv1alpha1.FetchFailure {
 	return nil
 }
 
-func failedArtifactLoad(nodes []wfv1.NodeStatus) *downlinkv1alpha1.FetchFailure {
+func failedArtifactLoad(workflow *wfv1.Workflow, nodes []wfv1.NodeStatus) *downlinkv1alpha1.FetchFailure {
+	if !testRunHasInputArtifacts(workflow) {
+		return nil
+	}
 	for _, node := range nodes {
-		if node.TemplateName != builderpkg.TestRunTemplate || !nodeFailed(node) || !mentionsArtifactLoad(node.Message) {
+		if node.TemplateName != builderpkg.TestRunTemplate || !nodeFailed(node) || !failedInArgoInit(node.Message) {
 			continue
 		}
-		if reason, ok := reasonFromMessage(node.Message); ok {
-			return &downlinkv1alpha1.FetchFailure{Reason: reason, Message: node.Message}
+		reason, ok := reasonFromMessage(node.Message)
+		if !ok {
+			reason = downlinkv1alpha1.FetchFailureUnknown
 		}
+		return &downlinkv1alpha1.FetchFailure{Reason: reason, Message: node.Message}
 	}
 	return nil
 }
 
-func mentionsArtifactLoad(message string) bool {
-	lower := strings.ToLower(message)
-	return slices.ContainsFunc(artifactLoadMarkers, func(marker string) bool { return strings.Contains(lower, marker) })
+func testRunHasInputArtifacts(workflow *wfv1.Workflow) bool {
+	return slices.ContainsFunc(workflow.Spec.Templates, func(t wfv1.Template) bool {
+		return t.Name == builderpkg.TestRunTemplate && len(t.Inputs.Artifacts) > 0
+	})
+}
+
+func failedInArgoInit(message string) bool {
+	return strings.HasPrefix(strings.TrimSpace(message), argoInitContainerPrefix)
 }
 
 func reasonFromMessage(message string) (downlinkv1alpha1.FetchFailureReason, bool) {

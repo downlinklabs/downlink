@@ -1,46 +1,47 @@
-# Argo node messages for test-pod (`run`) failures and the fetch-failure
-# reason each must classify to. `none` means the run is not a fetch failure.
-# Provisional seeds until replaced with text captured from Argo v3.7
-# (specs/005-fetch-failure-classification/tasks.md T029).
-provisional: true
+# Argo node messages captured from Argo Workflows v3.7.9 on the lab cluster
+# (2026-12-17), and the fetch-failure reason each must classify to. `none`
+# means the run is not a fetch failure.
+#
+# `node` is the template of the failed node: `run` (the test pod, whose
+# template declares an input artifact in these tests) or `fetch-source`.
 messages:
   - name: s3-missing-key
+    node: run
     reason: NotFound
     message: |-
-      failed to load artifacts: failed to load artifact "tests": key checkout/tests.tgz does not exist in bucket team-tests: NoSuchKey: The specified key does not exist.
-  - name: s3-access-denied
-    reason: Unauthorized
-    message: |-
-      failed to load artifacts: failed to load artifact "tests": AccessDenied: Access Denied status code: 403
+      init: Error (exit code 64): artifact tests failed to load: The specified key does not exist.
   - name: s3-bad-credentials
+    node: run
     reason: Unauthorized
     message: |-
-      failed to load artifacts: failed to load artifact "tests": SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided.
+      init: Error (exit code 64): artifact tests failed to load: failed to get file: The request signature we calculated does not match the signature you provided. Check your key and signing method.
   - name: s3-endpoint-down
+    node: run
     reason: Unreachable
     message: |-
-      failed to load artifacts: failed to load artifact "tests": Get "https://nonexistent.invalid:9000/team-tests/checkout/tests.tgz": dial tcp: lookup nonexistent.invalid: no such host
-  - name: s3-io-timeout
-    reason: Timeout
-    message: |-
-      failed to load artifacts: failed to load artifact "tests": Get "https://minio.storage:9000/team-tests/checkout/tests.tgz": dial tcp 10.0.0.12:9000: i/o timeout
-  - name: s3-corrupt-archive
+      init: Error (exit code 64): artifact tests failed to load: failed to get file: Get "http://nonexistent.invalid:9000/team-tests/?location=": dial tcp: lookup nonexistent.invalid on 10.43.0.10:53: no such host
+  - name: s3-illegal-archive-path
+    node: run
     reason: InvalidBundle
     message: |-
-      failed to load artifacts: failed to load artifact "tests": gzip: invalid header
-  - name: oci-media-type
-    reason: UnsupportedMediaType
+      init: Error (exit code 64): illegal file path: ./
+  - name: fetch-step-deadline
+    node: fetch-source
+    reason: Timeout
     message: |-
-      failed to load artifacts: failed to load artifact "tests": unsupported media type application/vnd.oci.image.manifest.v1+json
+      Pod was active on the node longer than the specified deadline
   - name: test-failure-exit-code
+    node: run
     reason: none
     message: |-
-      Error (exit code 1)
-  - name: pod-deadline
+      main: Error (exit code 1)
+  - name: test-pod-deadline
+    node: run
     reason: none
     message: |-
       Pod was active on the node longer than the specified deadline
-  - name: s3-output-upload-failed
+  - name: output-upload-failed
+    node: run
     reason: none
     message: |-
-      failed to save outputs: failed to put file: Put "https://minio.storage:9000/reports/wf-1/playwright-report.tgz": dial tcp 10.0.0.12:9000: connect: connection refused
+      wait: Error (exit code 64): failed to put file: Get "http://nonexistent.invalid:9000/team-tests/?location=": dial tcp: lookup nonexistent.invalid on 10.43.0.10:53: no such host;
