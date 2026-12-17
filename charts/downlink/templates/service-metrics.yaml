@@ -6,6 +6,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "downlink.labels" . | nindent 4 }}
+    app.kubernetes.io/component: operator
 spec:
   ports:
     - name: metrics
@@ -13,5 +14,5 @@ spec:
       targetPort: metrics
       protocol: TCP
   selector:
-    {{- include "downlink.selectorLabels" . | nindent 4 }}
+    {{- include "downlink.operatorSelectorLabels" . | nindent 4 }}
 {{- end }}

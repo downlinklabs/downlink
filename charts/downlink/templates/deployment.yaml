@@ -1,19 +1,20 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "downlink.fullname" . }}
+  name: {{ include "downlink.fullname" . }}-operator
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "downlink.labels" . | nindent 4 }}
+    app.kubernetes.io/component: operator
 spec:
   replicas: 1
   selector:
     matchLabels:
-      {{- include "downlink.selectorLabels" . | nindent 6 }}
+      {{- include "downlink.operatorSelectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "downlink.selectorLabels" . | nindent 8 }}
+        {{- include "downlink.operatorSelectorLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "downlink.fullname" . }}
       terminationGracePeriodSeconds: 10

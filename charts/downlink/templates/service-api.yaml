@@ -9,8 +9,7 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    {{- include "downlink.selectorLabels" . | nindent 4 }}
-    app.kubernetes.io/component: api
+    {{- include "downlink.apiSelectorLabels" . | nindent 4 }}
   ports:
     - name: http
       port: 8082

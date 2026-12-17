@@ -10,13 +10,11 @@ spec:
   replicas: 1
   selector:
     matchLabels:
-      {{- include "downlink.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: api
+      {{- include "downlink.apiSelectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "downlink.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: api
+        {{- include "downlink.apiSelectorLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "downlink.fullname" . }}-api
       terminationGracePeriodSeconds: 10

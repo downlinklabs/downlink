@@ -6,10 +6,11 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "downlink.labels" . | nindent 4 }}
+    app.kubernetes.io/component: operator
 spec:
   selector:
     matchLabels:
-      {{- include "downlink.selectorLabels" . | nindent 6 }}
+      {{- include "downlink.operatorSelectorLabels" . | nindent 6 }}
   endpoints:
     - port: metrics
       path: /metrics
