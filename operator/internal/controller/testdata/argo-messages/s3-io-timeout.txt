@@ -1,1 +1,0 @@
-failed to load artifacts: failed to load artifact "tests": Get "https://minio.storage:9000/team-tests/checkout/tests.tgz": dial tcp 10.0.0.12:9000: i/o timeout

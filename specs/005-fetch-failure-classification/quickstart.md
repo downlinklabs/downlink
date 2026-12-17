@@ -53,7 +53,7 @@ Submit Workflows whose `run` template has an S3 input artifact, annotated `downl
 | Endpoint down | endpoint `nonexistent.invalid:9000` | `Unreachable` |
 | Corrupt archive | key holding a non-gzip file declared as `.tgz` | `InvalidBundle` |
 
-For each, copy `argo get <workflow> -o json | jq -r '.status.nodes[] | select(.templateName=="run") | .message'` into `operator/internal/controller/testdata/argo-messages/s3-<case>.txt` and re-run step 1 so the table is tested against the real text.
+For each, copy `argo get <workflow> -o json | jq -r '.status.nodes[] | select(.templateName=="run") | .message'` into the matching `s3-<case>` entry's `message` in `operator/internal/controller/testdata/argo-messages.yaml` (as a `|-` literal block, verbatim) and re-run step 1 so the table is tested against the real text.
 
 Expected: each SyntheticTestRun has `phase: SourceFetchFailed` and the expected reason. Messages contain no access key, secret, or query string.
 

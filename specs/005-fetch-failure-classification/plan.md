@@ -79,7 +79,7 @@ operator/
 ├── internal/controller/
 │   ├── fetch_failure.go                 # new: classifyFetchFailure, reasonFromMessage, sanitiseFetchMessage
 │   ├── fetch_failure_test.go            # new
-│   ├── testdata/argo-messages/          # new: captured Argo artifact-failure messages
+│   ├── testdata/argo-messages.yaml      # new: captured Argo messages and expected reasons
 │   ├── run_source.go                    # empty revision when fetch failed
 │   └── synthetictestrun_controller.go   # set phase/fetchFailure, skip probe, count fetch failure
 └── cmd/main.go                          # inject fetch-failure counter

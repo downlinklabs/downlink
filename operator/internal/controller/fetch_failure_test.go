@@ -2,7 +2,6 @@ package controller
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -120,44 +119,59 @@ var _ = Describe("classifyFetchFailure", func() {
 	})
 })
 
-const argoMessagesDir = "testdata/argo-messages"
+const (
+	argoMessagesFile = "testdata/argo-messages.yaml"
+	notAFetchFailure = "none"
+)
 
-type argoMessageExpectations struct {
-	Provisional bool              `json:"provisional"`
-	Messages    map[string]string `json:"messages"`
+type argoMessage struct {
+	Name    string `json:"name"`
+	Reason  string `json:"reason"`
+	Message string `json:"message"`
 }
 
-func loadArgoMessage(file string) string {
-	data, err := os.ReadFile(filepath.Join(argoMessagesDir, file))
-	Expect(err).NotTo(HaveOccurred())
-	return strings.TrimSpace(string(data))
+type argoMessageFixtures struct {
+	Provisional bool          `json:"provisional"`
+	Messages    []argoMessage `json:"messages"`
 }
 
-func loadArgoMessageExpectations() argoMessageExpectations {
-	data, err := os.ReadFile(filepath.Join(argoMessagesDir, "expected.yaml"))
+func loadArgoMessages() []argoMessage {
+	data, err := os.ReadFile(argoMessagesFile)
 	Expect(err).NotTo(HaveOccurred())
-	var expectations argoMessageExpectations
-	Expect(yaml.Unmarshal(data, &expectations)).To(Succeed())
-	Expect(expectations.Messages).NotTo(BeEmpty())
-	return expectations
+	var fixtures argoMessageFixtures
+	Expect(yaml.UnmarshalStrict(data, &fixtures)).To(Succeed())
+	Expect(fixtures.Messages).NotTo(BeEmpty())
+	return fixtures.Messages
+}
+
+func argoMessageNamed(name string) string {
+	for _, m := range loadArgoMessages() {
+		if m.Name == name {
+			return m.Message
+		}
+	}
+	Fail("no Argo message fixture named " + name)
+	return ""
 }
 
 var _ = Describe("classifyFetchFailure on captured Argo messages", func() {
 	It("classifies every fixture on a failed test pod as expected", func() {
-		for file, expected := range loadArgoMessageExpectations().Messages {
-			wf := workflowWithNodes(wfv1.WorkflowFailed, runNode("a", wfv1.NodeFailed, loadArgoMessage(file)))
+		for _, m := range loadArgoMessages() {
+			Expect(m.Name).NotTo(BeEmpty())
+			Expect(m.Message).NotTo(BeEmpty(), m.Name)
+			wf := workflowWithNodes(wfv1.WorkflowFailed, runNode("a", wfv1.NodeFailed, m.Message))
 			failure := classifyFetchFailure(wf)
-			if expected == "none" {
-				Expect(failure).To(BeNil(), file)
+			if m.Reason == notAFetchFailure {
+				Expect(failure).To(BeNil(), m.Name)
 				continue
 			}
-			Expect(failure).NotTo(BeNil(), file)
-			Expect(failure.Reason).To(Equal(downlinkv1alpha1.FetchFailureReason(expected)), file)
+			Expect(failure).NotTo(BeNil(), m.Name)
+			Expect(failure.Reason).To(Equal(downlinkv1alpha1.FetchFailureReason(m.Reason)), m.Name)
 		}
 	})
 
 	It("infers the reason for a failed fetch step that reported none", func() {
-		wf := workflowWithNodes(wfv1.WorkflowFailed, fetchNode("a", wfv1.NodeFailed, loadArgoMessage("s3-endpoint-down.txt")))
+		wf := workflowWithNodes(wfv1.WorkflowFailed, fetchNode("a", wfv1.NodeFailed, argoMessageNamed("s3-endpoint-down")))
 		Expect(classifyFetchFailure(wf).Reason).To(Equal(downlinkv1alpha1.FetchFailureUnreachable))
 	})
 

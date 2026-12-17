@@ -38,7 +38,7 @@ A run that matches none of these is not a fetch failure and keeps today's phase.
 | `InvalidBundle` | `gzip: invalid header`, `tar:`, `unexpected EOF` (during extract) |
 | `UnsupportedMediaType` | `unsupported media type` |
 
-Channel 3 additionally requires the message to carry Argo's artifact-loading marker (for example `failed to load artifacts` / `artifact`). The exact markers and messages are captured from a real Argo v3.7 cluster (quickstart step 5) into `operator/internal/controller/testdata/argo-messages/` and the table is unit-tested against those fixtures. #18 and #19 add their own captured fixtures and table rows; the table is data, so adding rows changes no control flow (Open/Closed).
+Channel 3 additionally requires the message to carry Argo's artifact-loading marker (for example `failed to load artifacts` / `artifact`). The exact markers and messages are captured from a real Argo v3.7 cluster (quickstart step 5) into `operator/internal/controller/testdata/argo-messages.yaml` and the table is unit-tested against those fixtures. #18 and #19 add their own captured fixtures and table rows; the table is data, so adding rows changes no control flow (Open/Closed).
 
 **Rationale**: Argo surfaces artifact errors only as text. Pinning the table to captured fixtures keeps it honest. `Unknown` is always safe.
 

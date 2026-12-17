@@ -21,7 +21,7 @@ Use when the fetch runs in its own Argo step before the test pod (expected for O
 Use when tests are loaded as an Argo input artifact on the `run` template (git #18, bucket #19).
 
 - Nothing to emit. The operator recognises Argo's artifact-loading failure message on the `run` node and maps it to a reason.
-- The fetcher's PR MUST add captured Argo messages for its provider's common failures to `operator/internal/controller/testdata/argo-messages/` and any missing rows to the reason table, with tests proving each maps to the right reason.
+- The fetcher's PR MUST add captured Argo messages for its provider's common failures to `operator/internal/controller/testdata/argo-messages.yaml` (one `name`/`reason`/`message` entry each) and any missing rows to the reason table, with tests proving each maps to the right reason.
 - A declared `source-revision` annotation is ignored when the run is classified as a fetch failure.
 
 ## Precedence
