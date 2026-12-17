@@ -43,6 +43,22 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
+Operator selector labels. The component label keeps operator selectors from matching API pods.
+*/}}
+{{- define "downlink.operatorSelectorLabels" -}}
+{{ include "downlink.selectorLabels" . }}
+app.kubernetes.io/component: operator
+{{- end }}
+
+{{/*
+API server selector labels.
+*/}}
+{{- define "downlink.apiSelectorLabels" -}}
+{{ include "downlink.selectorLabels" . }}
+app.kubernetes.io/component: api
+{{- end }}
+
+{{/*
 Pushgateway URL — bundled service when enabled, otherwise the user-supplied external URL.
 */}}
 {{- define "downlink.pushgatewayURL" -}}
