@@ -53,6 +53,31 @@ spec:
             properties:
               artifactURL:
                 type: string
+              fetchFailure:
+                description: |-
+                  FetchFailure explains why the test source could not be fetched.
+                  Present only when phase is SourceFetchFailed.
+                properties:
+                  message:
+                    description: Message is a short, secret-free description of the
+                      fetch failure.
+                    maxLength: 1024
+                    type: string
+                  reason:
+                    description: Reason is why the run's test source could not be
+                      fetched.
+                    enum:
+                    - Unauthorized
+                    - NotFound
+                    - Timeout
+                    - Unreachable
+                    - InvalidBundle
+                    - UnsupportedMediaType
+                    - Unknown
+                    type: string
+                required:
+                - reason
+                type: object
               finishedAt:
                 format: date-time
                 type: string

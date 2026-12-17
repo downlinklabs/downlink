@@ -50,6 +50,14 @@ _Avoid_: fetcher interface, loader
 The immutable identifier of the exact test content a SyntheticTestRun executed, recorded at `status.source.revision` alongside `status.source.type`. Equal revisions mean identical test code. Content hash (`sha256:<hex>`) for inline, commit SHA for git, version/ETag or manifest hash for bucket, manifest digest for OCI. Empty when the run ended before content was placed.
 _Avoid_: version, ref, test hash
 
+**Fetch Failure**:
+A SyntheticTestRun that ended because its test source could not be fetched. Phase `SourceFetchFailed`, with a reason and a secret-free message in `status.fetchFailure`. Never counted as a test failure; counted on `synthetic_source_fetch_failures_total`.
+_Avoid_: fetch error, source error, infra failure
+
+**Fetch Failure Reason**:
+Why a fetch failed, one of `Unauthorized`, `NotFound`, `Timeout`, `Unreachable`, `InvalidBundle`, `UnsupportedMediaType`, `Unknown`. Stable values for alerts and dashboards.
+_Avoid_: error code, failure type
+
 **CronWorkflow**:
 The Argo Workflows object that implements the scheduled execution of a SyntheticTest. Owned and reconciled by the operator. One CronWorkflow per SyntheticTest.
 _Avoid_: scheduled workflow, cron job

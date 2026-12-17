@@ -52,3 +52,39 @@ func assertStringPtr(t *testing.T, field string, got, want *string) {
 		t.Errorf("%s = %q, want %q", field, *got, *want)
 	}
 }
+
+func TestProjectRun_FetchFailureFields(t *testing.T) {
+	cases := []struct {
+		name        string
+		status      downlinkv1alpha1.SyntheticTestRunStatus
+		wantReason  *string
+		wantMessage *string
+	}{
+		{name: "run predates fetch classification", status: downlinkv1alpha1.SyntheticTestRunStatus{Phase: "Failed"}},
+		{
+			name: "fetch failure with message",
+			status: downlinkv1alpha1.SyntheticTestRunStatus{
+				Phase:        downlinkv1alpha1.PhaseSourceFetchFailed,
+				FetchFailure: &downlinkv1alpha1.FetchFailure{Reason: downlinkv1alpha1.FetchFailureNotFound, Message: "m"},
+			},
+			wantReason:  stringPtr("NotFound"),
+			wantMessage: stringPtr("m"),
+		},
+		{
+			name: "fetch failure without message",
+			status: downlinkv1alpha1.SyntheticTestRunStatus{
+				Phase:        downlinkv1alpha1.PhaseSourceFetchFailed,
+				FetchFailure: &downlinkv1alpha1.FetchFailure{Reason: downlinkv1alpha1.FetchFailureUnknown},
+			},
+			wantReason: stringPtr("Unknown"),
+		},
+	}
+	store := &k8sStore{}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			view := store.projectRun("c", &downlinkv1alpha1.SyntheticTestRun{Status: tc.status})
+			assertStringPtr(t, "FetchFailureReason", view.FetchFailureReason, tc.wantReason)
+			assertStringPtr(t, "FetchFailureMessage", view.FetchFailureMessage, tc.wantMessage)
+		})
+	}
+}

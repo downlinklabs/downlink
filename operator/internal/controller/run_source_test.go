@@ -84,6 +84,18 @@ var _ = Describe("resolveRunSource", func() {
 			&downlinkv1alpha1.RunSource{Type: downlinkv1alpha1.SourceTypeGit}),
 	)
 
+	It("leaves a declared revision empty when the source fetch failed", func() {
+		wf := workflowWithSource(declared(string(downlinkv1alpha1.SourceTypeGit), reportedRevision), podNode("run-pod"))
+		wf.Status.Nodes["b"] = wfv1.NodeStatus{ID: "b", Type: wfv1.NodeTypePod, TemplateName: builderpkg.SourceFetchTemplate, Phase: wfv1.NodeFailed}
+		Expect(resolveRunSource(wf)).To(Equal(&downlinkv1alpha1.RunSource{Type: downlinkv1alpha1.SourceTypeGit}))
+	})
+
+	It("keeps a declared revision when no fetch failed", func() {
+		wf := workflowWithSource(declared(string(downlinkv1alpha1.SourceTypeGit), reportedRevision), podNode("run-pod"))
+		wf.Status.Nodes["b"] = wfv1.NodeStatus{ID: "b", Type: wfv1.NodeTypePod, TemplateName: builderpkg.SourceFetchTemplate, Phase: wfv1.NodeSucceeded}
+		Expect(resolveRunSource(wf)).To(Equal(&downlinkv1alpha1.RunSource{Type: downlinkv1alpha1.SourceTypeGit, Revision: reportedRevision}))
+	})
+
 	It("picks the reported revision of the lowest node ID when several nodes report one", func() {
 		wf := workflowWithSource(declared(string(downlinkv1alpha1.SourceTypeBucket), ""),
 			reportingPodNode("wf-c", "rev-c"),

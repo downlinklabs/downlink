@@ -144,7 +144,7 @@ func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *downlinkv1alpha1.Synthe
 	})
 
 	template := wfv1.Template{
-		Name:      "run",
+		Name:      TestRunTemplate,
 		Container: &container,
 	}
 

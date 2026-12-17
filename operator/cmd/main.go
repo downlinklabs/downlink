@@ -220,9 +220,10 @@ func main() {
 		os.Exit(1)
 	}
 	if err := (&controller.SyntheticTestRunReconciler{
-		Client:         mgr.GetClient(),
-		Scheme:         mgr.GetScheme(),
-		ProbeHistogram: monitoring.NewProbeHistogram(),
+		Client:              mgr.GetClient(),
+		Scheme:              mgr.GetScheme(),
+		ProbeHistogram:      monitoring.NewProbeHistogram(),
+		FetchFailureCounter: monitoring.NewFetchFailureCounter(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "SyntheticTestRun")
 		os.Exit(1)

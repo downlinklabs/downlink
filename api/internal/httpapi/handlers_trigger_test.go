@@ -56,3 +56,34 @@ func TestTrigger_Returns400ForUnsupportedSourceType(t *testing.T) {
 		t.Errorf("expected no Workflow to be created, got %d", len(workflows.Items))
 	}
 }
+
+func TestTrigger_SourceFetchFailedRunDoesNotBlock(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := downlinkv1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := wfv1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	inlineTest := &downlinkv1alpha1.SyntheticTest{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "checkout"},
+		Spec: downlinkv1alpha1.SyntheticTestSpec{
+			Source: downlinkv1alpha1.SyntheticTestSource{Inline: "test('x', async () => {})"},
+		},
+	}
+	k8s := fake.NewClientBuilder().WithScheme(scheme).WithObjects(inlineTest).Build()
+	store := &fakeStore{
+		tests: []httpapi.SyntheticTestView{{Cluster: "c", Namespace: "ns", Name: "checkout"}},
+		runs:  []httpapi.SyntheticTestRunView{{Namespace: "ns", Name: "checkout-1", TestName: "checkout", Phase: "SourceFetchFailed"}},
+	}
+	server := httpapi.NewServer(":0", "key", "c", store, k8s, scheme, &builder.DefaultWorkflowBuilder{})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/tests/ns/checkout/trigger", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	w := httptest.NewRecorder()
+	server.RouterForTest().ServeHTTP(w, req)
+
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 got %d: %s", w.Code, w.Body.String())
+	}
+}

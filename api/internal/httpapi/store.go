@@ -39,6 +39,9 @@ type SyntheticTestRunView struct {
 	Message        *string    `json:"message"`
 	SourceType     *string    `json:"sourceType"`
 	SourceRevision *string    `json:"sourceRevision"`
+
+	FetchFailureReason  *string `json:"fetchFailureReason"`
+	FetchFailureMessage *string `json:"fetchFailureMessage"`
 }
 
 type TriggerResult struct {
