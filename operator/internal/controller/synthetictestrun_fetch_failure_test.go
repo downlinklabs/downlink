@@ -10,6 +10,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -183,7 +184,13 @@ var _ = Describe("SyntheticTestRun fetch failures", func() {
 			builderpkg.SourceTypeAnnotation:     string(downlinkv1alpha1.SourceTypeBucket),
 			builderpkg.SourceRevisionAnnotation: "etag-123",
 		}
-		message := `failed to load artifacts: failed to load artifact "tests": Get "https://team-tests.s3.amazonaws.com/checkout/tests.tgz?X-Amz-Signature=abc": NoSuchKey: The specified key does not exist. ` + strings.Repeat("x", 2000)
+		message := `init: Error (exit code 64): artifact tests failed to load: failed to get file: Get "https://team-tests.s3.amazonaws.com/checkout/tests.tgz?X-Amz-Signature=abc": The specified key does not exist. ` + strings.Repeat("x", 2000)
+		wf.Spec.Entrypoint = builderpkg.TestRunTemplate
+		wf.Spec.Templates = []wfv1.Template{{
+			Name:      builderpkg.TestRunTemplate,
+			Inputs:    wfv1.Inputs{Artifacts: wfv1.Artifacts{{Name: "tests", Path: "/tests"}}},
+			Container: &corev1.Container{Name: "main", Image: "runner"},
+		}}
 		createWorkflow(withRunNode(wf, wfv1.NodeFailed, message))
 
 		run := reconcileRun("ff-artifact-run")

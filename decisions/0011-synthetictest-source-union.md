@@ -51,7 +51,7 @@ Every source type, current and future, MUST meet this contract.
    A source makes its failure recognisable in one of two shapes:
 
    - **Dedicated fetch step.** The step's template is named `fetch-source`, and the test step depends on it succeeding. On failure it writes `source-fetch-reason` (and optionally `source-fetch-message`) as Argo output parameters, then exits non-zero. A failed `fetch-source` step that reports nothing is still a fetch failure; its reason is inferred from the Argo message or set to `Unknown`.
-   - **Input artifact on the test pod.** Tests are an Argo input artifact on the `run` template. The operator recognises Argo's artifact-loading failure message on that node and maps it to a reason. A fetcher using this shape MUST add captured Argo messages for its provider's common failures to `operator/internal/controller/testdata/argo-messages.yaml`, each with the reason it must map to.
+   - **Input artifact on the test pod.** Tests are an Argo input artifact on the `run` template. When the `run` template declares input artifacts and its node fails in Argo's `init` container (the node message starts with `init:`), the operator treats the run as a fetch failure and maps the message to a reason, or `Unknown`. A fetcher using this shape MUST add captured Argo messages for its provider's common failures to `operator/internal/controller/testdata/argo-messages.yaml`, each with the reason it must map to.
 
    Precedence: a reported `source-fetch-reason` on any node, then a failed `fetch-source` node, then an input-artifact failure on the `run` node. An unrecognised reported reason is recorded as `Unknown`.
 

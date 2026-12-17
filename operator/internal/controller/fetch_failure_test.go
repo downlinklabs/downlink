@@ -58,6 +58,14 @@ func workflowWithNodes(phase wfv1.WorkflowPhase, nodes ...templateNode) *wfv1.Wo
 	return wf
 }
 
+func withRunInputArtifact(wf *wfv1.Workflow) *wfv1.Workflow {
+	wf.Spec.Templates = append(wf.Spec.Templates, wfv1.Template{
+		Name:   builderpkg.TestRunTemplate,
+		Inputs: wfv1.Inputs{Artifacts: wfv1.Artifacts{{Name: "tests", Path: "/tests"}}},
+	})
+	return wf
+}
+
 func fetchFailure(reason downlinkv1alpha1.FetchFailureReason, message string) *downlinkv1alpha1.FetchFailure {
 	return &downlinkv1alpha1.FetchFailure{Reason: reason, Message: message}
 }
@@ -126,13 +134,13 @@ const (
 
 type argoMessage struct {
 	Name    string `json:"name"`
+	Node    string `json:"node"`
 	Reason  string `json:"reason"`
 	Message string `json:"message"`
 }
 
 type argoMessageFixtures struct {
-	Provisional bool          `json:"provisional"`
-	Messages    []argoMessage `json:"messages"`
+	Messages []argoMessage `json:"messages"`
 }
 
 func loadArgoMessages() []argoMessage {
@@ -155,11 +163,13 @@ func argoMessageNamed(name string) string {
 }
 
 var _ = Describe("classifyFetchFailure on captured Argo messages", func() {
-	It("classifies every fixture on a failed test pod as expected", func() {
+	It("classifies every captured message on its node as expected", func() {
 		for _, m := range loadArgoMessages() {
 			Expect(m.Name).NotTo(BeEmpty())
 			Expect(m.Message).NotTo(BeEmpty(), m.Name)
-			wf := workflowWithNodes(wfv1.WorkflowFailed, runNode("a", wfv1.NodeFailed, m.Message))
+			Expect(m.Node).To(BeElementOf(builderpkg.TestRunTemplate, builderpkg.SourceFetchTemplate), m.Name)
+			node := templateNode{id: "a", template: m.Node, phase: wfv1.NodeFailed, message: m.Message}
+			wf := withRunInputArtifact(workflowWithNodes(wfv1.WorkflowFailed, node))
 			failure := classifyFetchFailure(wf)
 			if m.Reason == notAFetchFailure {
 				Expect(failure).To(BeNil(), m.Name)
@@ -175,9 +185,21 @@ var _ = Describe("classifyFetchFailure on captured Argo messages", func() {
 		Expect(classifyFetchFailure(wf).Reason).To(Equal(downlinkv1alpha1.FetchFailureUnreachable))
 	})
 
+	It("does not treat an init failure as a fetch failure when the test pod has no input artifacts", func() {
+		wf := workflowWithNodes(wfv1.WorkflowFailed, runNode("a", wfv1.NodeFailed, argoMessageNamed("s3-missing-key")))
+		Expect(classifyFetchFailure(wf)).To(BeNil())
+	})
+
+	It("classifies an unrecognised init failure on a test pod with input artifacts as Unknown", func() {
+		wf := withRunInputArtifact(workflowWithNodes(wfv1.WorkflowFailed,
+			runNode("a", wfv1.NodeFailed, "init: Error (exit code 64): something new went wrong")))
+		Expect(classifyFetchFailure(wf)).To(Equal(fetchFailure(downlinkv1alpha1.FetchFailureUnknown,
+			"init: Error (exit code 64): something new went wrong")))
+	})
+
 	It("sanitises the message it returns", func() {
-		message := `failed to load artifacts: failed to load artifact "tests": Get "https://team-tests.s3.amazonaws.com/checkout/tests.tgz?X-Amz-Signature=abc&X-Amz-Credential=def": AccessDenied`
-		wf := workflowWithNodes(wfv1.WorkflowFailed, runNode("a", wfv1.NodeFailed, message))
+		message := `init: Error (exit code 64): artifact tests failed to load: failed to get file: Get "https://team-tests.s3.amazonaws.com/checkout/tests.tgz?X-Amz-Signature=abc&X-Amz-Credential=def": AccessDenied`
+		wf := withRunInputArtifact(workflowWithNodes(wfv1.WorkflowFailed, runNode("a", wfv1.NodeFailed, message)))
 		failure := classifyFetchFailure(wf)
 		Expect(failure.Reason).To(Equal(downlinkv1alpha1.FetchFailureUnauthorized))
 		Expect(failure.Message).NotTo(ContainSubstring("X-Amz"))
@@ -213,6 +235,9 @@ var _ = Describe("reasonFromMessage", func() {
 		Entry("repository not found", "remote: Repository not found.", downlinkv1alpha1.FetchFailureNotFound, true),
 		Entry("missing ref", "couldn't find remote ref main", downlinkv1alpha1.FetchFailureNotFound, true),
 		Entry("tar error", "tar: invalid tar header", downlinkv1alpha1.FetchFailureInvalidBundle, true),
+		Entry("illegal archive path", "illegal file path: ./", downlinkv1alpha1.FetchFailureInvalidBundle, true),
+		Entry("pod deadline", "Pod was active on the node longer than the specified deadline", downlinkv1alpha1.FetchFailureTimeout, true),
+		Entry("S3 signature mismatch", "The request signature we calculated does not match the signature you provided.", downlinkv1alpha1.FetchFailureUnauthorized, true),
 		Entry("unsupported media type", "Unsupported Media Type", downlinkv1alpha1.FetchFailureUnsupportedMediaType, true),
 		Entry("case-insensitive", "CONNECTION REFUSED", downlinkv1alpha1.FetchFailureUnreachable, true),
 		Entry("earlier rows win", "403 after i/o timeout", downlinkv1alpha1.FetchFailureTimeout, true),
