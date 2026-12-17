@@ -1,0 +1,82 @@
+---
+title: Grafana dashboard
+description: Import the downlink Synthetic Tests dashboard and read your test results in Grafana.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+downlink ships a ready-made Grafana dashboard, **Synthetic Tests**, that shows pass rate, run counts, test duration percentiles and per-step timings for every `SyntheticTest` in your cluster.
+
+![The Synthetic Tests dashboard in Grafana, showing pass rate, total runs, average duration, failed runs, duration percentiles, step durations and recent runs](../../../assets/grafana.png)
+
+## Prerequisites
+
+- A Grafana instance with a Prometheus data source
+- Prometheus scraping the **operator metrics endpoint**, which exposes `synthetic_test_duration_seconds`
+- Prometheus scraping the **Pushgateway**, which receives `synthetic_step_duration_seconds` from the runner
+
+The operator metrics endpoint is off by default. Turn it on when you install the chart. If you run the Prometheus Operator, the chart can also create a `ServiceMonitor` for you:
+
+```yaml
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+```
+
+## Import the dashboard
+
+<Steps>
+
+1. **Download the dashboard JSON**
+
+   The dashboard lives in the repository at [`grafana/dashboards/synthetic-tests.json`](https://github.com/downlinklabs/downlink/blob/main/grafana/dashboards/synthetic-tests.json).
+
+2. **Import it into Grafana**
+
+   In Grafana, go to **Dashboards → New → Import**, upload the JSON file, and click **Import**.
+
+3. **Select your Prometheus data source**
+
+   Use the **Data source** picker at the top of the dashboard to choose the Prometheus instance that scrapes downlink.
+
+</Steps>
+
+If you provision dashboards as code (for example with the Grafana Helm chart's dashboard sidecar), add `synthetic-tests.json` to your provisioned dashboards instead. Its UID is `downlink-synthetic-tests`.
+
+## Filter by environment and suite
+
+The dashboard has three filters: **Environment**, **Test Suite** and **Test Name**. Test Name is the `SyntheticTest` resource name. Environment and Test Suite come from labels on the `SyntheticTest`:
+
+```yaml
+apiVersion: downlinklabs.io/v1alpha1
+kind: SyntheticTest
+metadata:
+  name: checkout-flow
+  namespace: my-synthetics
+  labels:
+    downlinklabs.io/environment: production
+    downlinklabs.io/test-suite: storefront
+```
+
+Tests without these labels are reported as `unknown`.
+
+## What each section shows
+
+### Overview
+
+| Panel | Shows |
+|-------|-------|
+| **Pass Rate** | Share of runs that passed in the selected time range |
+| **Total Runs** | Number of completed runs |
+| **Avg Duration** | Mean wall-clock duration of a run |
+| **Failed Runs** | Number of runs that failed |
+
+### Duration
+
+**Test Duration Percentiles** plots p99 run duration for each test, from the `synthetic_test_duration_seconds` histogram the operator records. Use it to spot tests that are getting slower over time.
+
+### Steps & Runs
+
+- **Step Duration (last run)** shows how long each `test.step()` took, from `synthetic_step_duration_seconds`. Wrap the actions in your tests in `test.step()` to populate it (see [Using test steps for metrics](/getting-started/quick-start/#using-test-steps-for-metrics)).
+- **Recent Runs** lists recent runs with their suite, test name, status and environment.
