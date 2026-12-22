@@ -55,8 +55,12 @@ func waitSourceReady(name string) {
 }
 
 func submitFromCron(name string) string {
-	raw, err := utils.Run(exec.Command("kubectl", "-n", fetcherNamespace, "get", "cronworkflow", name, "-o", "json"))
-	Expect(err).NotTo(HaveOccurred())
+	var raw string
+	Eventually(func() error {
+		var err error
+		raw, err = utils.Run(exec.Command("kubectl", "-n", fetcherNamespace, "get", "cronworkflow", name, "-o", "json"))
+		return err
+	}, time.Minute, 2*time.Second).Should(Succeed())
 	return submitFromCronJSON(name, raw)
 }
 
