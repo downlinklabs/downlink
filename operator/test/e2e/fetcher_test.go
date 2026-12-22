@@ -320,6 +320,7 @@ var _ = Describe("Fetcher", Ordered, func() {
 			"p5/PASS=ok", "p6/PASS=ok", "p7/PASS=ok", "p8/PASS=ok", "p9/PASS=ok")
 		Expect(err).NotTo(HaveOccurred())
 		url := utils.GitFixtureBaseURL + "/" + repo + ".git"
+		started := time.Now()
 		checksBefore := fetcherMetric(`downlink_fetcher_checks_total{`)
 		pullsBefore := fetcherMetric(`downlink_fetcher_pulls_total{outcome="success"`)
 
@@ -340,7 +341,9 @@ var _ = Describe("Fetcher", Ordered, func() {
 
 		checks := fetcherMetric(`downlink_fetcher_checks_total{`) - checksBefore
 		pulls := fetcherMetric(`downlink_fetcher_pulls_total{outcome="success"`) - pullsBefore
-		Expect(checks).To(BeNumerically("<=", 12), "about one check per 10s poll for all ten tests, not one per test")
+		polls := time.Since(started) / (10 * time.Second)
+		Expect(checks).To(BeNumerically("<=", float64(polls)+3),
+			"about one check per 10s poll for all ten tests together, not one per test")
 		Expect(pulls).To(BeNumerically("==", 2), "the initial commit and the pushed one")
 	})
 
