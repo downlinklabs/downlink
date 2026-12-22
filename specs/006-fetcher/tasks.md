@@ -232,7 +232,7 @@ description: "Task list for feature 006: fetcher"
   
   T027 passes.
 - [X] T040 [P] [US1] Create the public example: `examples/git-source/example.spec.ts` (one Playwright test against `https://example.com` asserting the title), and replace `operator/config/samples/synthetictest_git.yaml` with a public sample (`url: https://github.com/downlinklabs/downlink.git`, `ref: main`, `path: examples/git-source`, no `secretRef`, `container.image` set to the runner image, with a comment noting #25). Add it to the samples test in `operator/internal/controller/synthetictest_samples_test.go`.
-- [ ] T041 [US1] Make T028 pass on kind (`make test-e2e`).
+- [X] T041 [US1] Make T028 pass on kind (`make test-e2e`).
 
 **Checkpoint**: The MVP. A public git source runs through the fetcher end to end.
 
@@ -267,7 +267,7 @@ description: "Task list for feature 006: fetcher"
 
 - [X] T047 [US2] Implement peeled-tag and order handling in `fetcher/internal/git/resolve.go` (T042).
 - [X] T048 [US2] Implement the no-op-on-unchanged rule and history trimming in `fetcher/internal/fetcher/controller.go` (T043).
-- [ ] T049 [US2] Make T044–T046 pass. Fix the builder or reconciler only if the tests expose a gap.
+- [X] T049 [US2] Make T044–T046 pass. Fix the builder or reconciler only if the tests expose a gap.
 
 **Checkpoint**: Revisions are exact, pinned and fresh within one poll interval.
 
@@ -327,7 +327,7 @@ description: "Task list for feature 006: fetcher"
 - [X] T058 [US3] Implement the failure path in `fetcher/internal/fetcher/controller.go`: set `lastError` without touching `revision` or `history`, and clear it on success (T052).
 - [X] T059 [US3] Complete `sourceReadyCondition` in `operator/internal/controller/source_ready.go` (T053), and the CronWorkflow pin/keep/delete logic in `operator/internal/controller/synthetictest_controller.go` (T054).
 - [X] T060 [US3] In `api/internal/httpapi/handlers_runs.go`, before building, return `409 source_not_ready` when `spec.source.Type()` is external and `!v1alpha1.Schedulable(&test)`. Use the `SourceReady` condition message, and map `builder.ErrSourceNotReady` to the same response (T055).
-- [ ] T061 [US3] Make T056 pass on kind.
+- [X] T061 [US3] Make T056 pass on kind.
 
 **Checkpoint**: All P1 stories are done. Pull problems are visible and do not break probes.
 
@@ -358,7 +358,7 @@ description: "Task list for feature 006: fetcher"
 
 - [X] T065 [US4] Add `client.timeout exceeded` to the `Timeout` rule in `operator/internal/controller/fetch_failure.go` `reasonRules`, so T062 passes.
 - [X] T066 [US4] Implement startup re-preparation in `fetcher/internal/fetcher/controller.go`, as a `manager.Runnable` that lists external-source SyntheticTests after the cache syncs (T063). `/readyz` does not wait for it.
-- [ ] T067 [US4] Make T064 pass on kind.
+- [X] T067 [US4] Make T064 pass on kind.
 
 ---
 
@@ -465,7 +465,7 @@ description: "Task list for feature 006: fetcher"
 - [X] T087 [P] Add terms to `CONTEXT.md`: **Fetcher**, **Prepared Source**, **Source Ready**, each with an _Avoid_ line, following existing entries.
 - [X] T088 [P] Update `README.md` and `packages/docs/src/content/docs/getting-started/installation.mdx` with the new image and `fetcher.*` values.
 - [X] T089 Run `make lint` in `operator/` and `go vet ./...` in `api/`, and fix any findings. Run `helm lint charts/downlink`.
-- [ ] T090 Run the full kind e2e (`make test-e2e`) and confirm every spec from T028, T046, T056, T064, T071 and T077 passes.
+- [X] T090 (8/8 specs passed on kind in CI, run 51140477951 on 80a5d60) Run the full kind e2e (`make test-e2e`) and confirm every spec from T028, T046, T056, T064, T071 and T077 passes.
 - [X] T091 (run 2026-12-22 on sha-7028431; see quickstart-results.md; finding 6 open) Deploy a `sha-<short>` dev build to the lab (`the-grid`) through `downlinklabs/lab` `gitops/workloads/downlink/` (chart dependency, image tags, `downlink.fetcher.image`), after applying the updated CRD with `kubectl apply`. Run `specs/006-fetcher/quickstart.md` §2–§8, and record results in `specs/006-fetcher/quickstart-results.md`.
 - [ ] T092 (partial: fetcher-no-endpoints captured, 403 confirmed; 404 and client timeout still seeded) Replace the seeded HTTP-artifact entries in `operator/internal/controller/testdata/argo-messages.yaml` with messages captured in quickstart §5. Set `provisional: false` if every entry is now captured, and re-run `make test`.
 
