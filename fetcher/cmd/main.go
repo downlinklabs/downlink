@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -14,6 +13,7 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 	ctrlmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
@@ -25,10 +25,7 @@ import (
 	downlinkv1alpha1 "github.com/downlinklabs/downlink/operator/api/v1alpha1"
 )
 
-const (
-	minSigningKeyBytes = 32
-	gcInterval         = 10 * time.Minute
-)
+const gcInterval = 10 * time.Minute
 
 type config struct {
 	bindAddress        string
@@ -37,7 +34,8 @@ type config struct {
 	pollInterval       time.Duration
 	pullTimeout        time.Duration
 	publicURL          string
-	signingKeyFile     string
+	signingKeySecret   string
+	namespace          string
 }
 
 func parseFlags() *config {
@@ -52,20 +50,11 @@ func parseFlags() *config {
 	flag.DurationVar(&cfg.pullTimeout, "pull-timeout", 2*time.Minute, "Time limit for one check or pull.")
 	flag.StringVar(&cfg.publicURL, "public-url", "",
 		"Base URL runs use to reach the download API, e.g. http://downlink-fetcher.downlink.svc:8080.")
-	flag.StringVar(&cfg.signingKeyFile, "signing-key-file", "/etc/downlink-fetcher/signing-key",
-		"File holding the HMAC key for download URLs.")
+	flag.StringVar(&cfg.signingKeySecret, "signing-key-secret", "downlink-fetcher-signing",
+		"Secret in the fetcher's namespace holding the HMAC key for download URLs; created on first start.")
+	flag.StringVar(&cfg.namespace, "namespace", os.Getenv("POD_NAMESPACE"),
+		"Namespace the fetcher runs in (defaults to $POD_NAMESPACE).")
 	return cfg
-}
-
-func readSigningKey(path string) ([]byte, error) {
-	key, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read signing key: %w", err)
-	}
-	if len(key) < minSigningKeyBytes {
-		return nil, fmt.Errorf("signing key in %s is %d bytes, need at least %d", path, len(key), minSigningKeyBytes)
-	}
-	return key, nil
 }
 
 func main() {
@@ -80,9 +69,8 @@ func main() {
 		setupLog.Error(errors.New("--public-url is required"), "invalid configuration")
 		os.Exit(1)
 	}
-	signingKey, err := readSigningKey(cfg.signingKeyFile)
-	if err != nil {
-		setupLog.Error(err, "invalid configuration")
+	if cfg.namespace == "" {
+		setupLog.Error(errors.New("--namespace or $POD_NAMESPACE is required"), "invalid configuration")
 		os.Exit(1)
 	}
 
@@ -97,6 +85,17 @@ func main() {
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to create manager")
+		os.Exit(1)
+	}
+
+	directClient, err := client.New(mgr.GetConfig(), client.Options{Scheme: scheme})
+	if err != nil {
+		setupLog.Error(err, "unable to create client")
+		os.Exit(1)
+	}
+	signingKey, err := fetcher.EnsureSigningKey(context.Background(), directClient, cfg.namespace, cfg.signingKeySecret)
+	if err != nil {
+		setupLog.Error(err, "unable to load the signing key")
 		os.Exit(1)
 	}
 

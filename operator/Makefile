@@ -219,9 +219,6 @@ deploy: manifests kustomize ## Deploy controller to the K8s cluster specified in
 	cd config/manager && $(KUSTOMIZE) edit set image controller=${IMG}
 	cd config/fetcher && $(KUSTOMIZE) edit set image fetcher=${FETCHER_IMG}
 	$(KUSTOMIZE) build config/default | $(KUBECTL) apply -f -
-	$(KUBECTL) -n synthetics-operator-system get secret synthetics-operator-fetcher-signing >/dev/null 2>&1 || \
-		$(KUBECTL) -n synthetics-operator-system create secret generic synthetics-operator-fetcher-signing \
-		--from-literal=signing-key="$$(head -c 48 /dev/urandom | base64)"
 
 .PHONY: undeploy
 undeploy: kustomize ## Undeploy controller from the K8s cluster specified in ~/.kube/config. Call with ignore-not-found=true to ignore resource not found errors during deletion.

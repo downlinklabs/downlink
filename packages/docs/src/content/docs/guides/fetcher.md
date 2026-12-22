@@ -100,16 +100,11 @@ For defence in depth you can also enable a NetworkPolicy (`fetcher.networkPolicy
 | `fetcher.persistence.enabled` | Keep prepared archives on a PVC instead of an `emptyDir` | `false` |
 | `fetcher.networkPolicy.enabled` | Restrict ingress to the download and metrics ports | `false` |
 
-The signing key is generated on first install into the Secret `<release>-downlink-fetcher-signing` and kept across upgrades. To rotate it, delete the Secret, run `helm upgrade`, then `kubectl rollout restart deploy/<release>-downlink-fetcher`. The fetcher reads the key at startup and re-signs every URL it offers on its next pass, and the operator re-pins the schedules.
+The fetcher creates its signing key itself the first time it starts, in the Secret `<release>-downlink-fetcher-signing` in its own namespace, and reuses it afterwards. The chart does not render the key, so GitOps tools such as Argo CD never see or rotate it. To rotate it, delete the Secret and run `kubectl rollout restart deploy/<release>-downlink-fetcher`. The fetcher creates a new key at startup and re-signs every URL it offers on its first pass, and the operator re-pins the schedules. The fetcher's Role allows it to create Secrets and to read only that one.
 
 Helm does not upgrade CRDs. Apply the updated SyntheticTest CRD with `kubectl apply -f charts/downlink/crds/` before `helm upgrade`.
 
-For raw-manifest installs (`make deploy`), the signing key Secret `synthetics-operator-fetcher-signing` is created by `make deploy`. If you apply `dist/install.yaml` yourself, create it first:
-
-```sh
-kubectl -n synthetics-operator-system create secret generic synthetics-operator-fetcher-signing \
-  --from-literal=signing-key="$(head -c 48 /dev/urandom | base64)"
-```
+Raw-manifest installs (`make deploy` or `dist/install.yaml`) work the same way: the fetcher creates `synthetics-operator-fetcher-signing` on first start.
 
 ## Metrics
 

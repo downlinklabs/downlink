@@ -36,7 +36,12 @@ spec:
         - --metrics-bind-address=:8081
         - --data-dir=/var/lib/downlink-fetcher
         - --public-url=http://synthetics-operator-fetcher.synthetics-operator-system.svc:8080
-        - --signing-key-file=/etc/downlink-fetcher/signing-key
+        - --signing-key-secret=synthetics-operator-fetcher-signing
+        env:
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
         ports:
         - name: http
           containerPort: 8080
@@ -67,14 +72,8 @@ spec:
           mountPath: /var/lib/downlink-fetcher
         - name: tmp
           mountPath: /tmp
-        - name: signing-key
-          mountPath: /etc/downlink-fetcher
-          readOnly: true
       volumes:
       - name: data
         emptyDir: {}
       - name: tmp
         emptyDir: {}
-      - name: signing-key
-        secret:
-          secretName: synthetics-operator-fetcher-signing

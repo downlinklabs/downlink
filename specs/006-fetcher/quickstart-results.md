@@ -24,7 +24,7 @@
 3. **A re-prepared head with a new digest was ignored** after the archive format change. Fixed in `7e23b51`.
 4. **Fetcher outage classified as `Timeout`** on k3s (§5). Fixed in `7028431`; the captured message is fixture `fetcher-no-endpoints`.
 5. **Startup re-preparation failed on every restart** for old-format revisions. Fixed in `7028431`.
-6. **The chart's signing key churns under Argo CD (open).** The signing-key Secret is generated with `lookup` and `randAlphaNum`. Argo CD renders charts without cluster access, so `lookup` is always empty and every new lab commit renders a new key. A fetcher that restarts reads the new key, and runs that download before it re-signs its URLs get `403` (`SourceFetchFailed/Unauthorized`). One such run was seen on `sha-7028431` right after a rollout; URLs verified `200` again moments later. Needs a fix that does not depend on Helm generating the key.
+6. **The chart's signing key churned under Argo CD** (fixed: the fetcher now creates and owns the key). The signing-key Secret is generated with `lookup` and `randAlphaNum`. Argo CD renders charts without cluster access, so `lookup` is always empty and every new lab commit renders a new key. A fetcher that restarts reads the new key, and runs that download before it re-signs its URLs get `403` (`SourceFetchFailed/Unauthorized`). One such run was seen on `sha-7028431` right after a rollout; URLs verified `200` again moments later. Fixed by having the fetcher create the Secret on first start; the chart no longer renders it.
 7. **Operator and API OOMKilled at 128Mi** on restart (not caused by this feature): 26,812 SyntheticTestRuns cached at startup. The lab raised limits to 512Mi; root cause filed as #31.
 
 ## T092: captured Argo messages

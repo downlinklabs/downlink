@@ -2,6 +2,7 @@ resources:
 - service_account.yaml
 - role.yaml
 - role_binding.yaml
+- signing_role.yaml
 - deployment.yaml
 - service.yaml
 apiVersion: kustomize.config.k8s.io/v1beta1

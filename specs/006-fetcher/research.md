@@ -96,7 +96,7 @@ http://<service>.<ns>.svc:<port>/v1/artifacts/<namespace>/<name>/<revision>.tar.
 t = base64url(HMAC-SHA256(key, "<namespace>/<name>/<revision>"))
 ```
 
-The fetcher writes the URL into `status.source.url` (current revision) and into each history entry. The builder puts it in the CronWorkflow. The server recomputes the HMAC for the requested path, compares in constant time, and returns 403 on a mismatch or missing token. It returns 404 if the revision is not in that artifact's history or its blob is missing. The key comes from a Secret the chart creates once (`lookup` keeps it stable across upgrades, the same pattern as the API key). Rotating the key and restarting the server rewrites every URL, and the operator re-renders the CronWorkflows.
+The fetcher writes the URL into `status.source.url` (current revision) and into each history entry. The builder puts it in the CronWorkflow. The server recomputes the HMAC for the requested path, compares in constant time, and returns 403 on a mismatch or missing token. It returns 404 if the revision is not in that artifact's history or its blob is missing. The fetcher creates the key itself on first start, in a Secret in its own namespace, and reuses it afterwards (a namespaced Role: `create` on Secrets, `get` on that one name). An earlier design had the chart generate it with `lookup` and `randAlphaNum`; the lab quickstart showed Argo CD renders without cluster access, so `lookup` is always empty and every new commit rotated the key, causing `403`s after rollouts. Rotating the key (delete the Secret, restart the fetcher) re-signs every URL, and the operator re-renders the CronWorkflows.
 
 **Rationale**:
 - A pod in another namespace cannot produce a valid token. Seeing one requires reading that namespace's Workflows, CronWorkflows or SyntheticTests, and that already grants reading the test (FR-008, FR-019).
@@ -176,7 +176,7 @@ There are no revision, URL or message labels (FR-021). Run-level `synthetic_sour
 
 **Decision**:
 - Image `ghcr.io/downlinklabs/downlink-fetcher` (alpine, `git`, `ca-certificates`, `USER 65532`, multi-arch), from `fetcher/Dockerfile` (built from the repo root, like `api/Dockerfile`). It is built in `dev-build.yml` and `release.yml` and versioned with the operator.
-- The chart adds a Deployment (1 replica, `Recreate`), a ClusterIP Service (no Ingress, FR-017), a ServiceAccount, a ClusterRole, a Secret holding the HMAC key, and values `source.{enabled,image,pollInterval,pullTimeout,persistence,resources}`.
+- The chart adds a Deployment (1 replica, `Recreate`), a ClusterIP Service (no Ingress, FR-017), a ServiceAccount, a ClusterRole, a namespaced Role for the signing key Secret (which the fetcher creates itself), and values `source.{enabled,image,pollInterval,pullTimeout,persistence,resources}`.
 - ClusterRole: `synthetictests` get/list/watch, `synthetictests/status` patch, `events` create. **No Secret access in 006**; 007 adds `secrets` get.
 - The operator's RBAC is unchanged.
 

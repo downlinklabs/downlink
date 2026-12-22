@@ -40,4 +40,5 @@ Served on a separate port (`:8081`), not the download port. Contents: [metrics.m
 | `--poll-interval` | `1m` | `fetcher.pollInterval` |
 | `--pull-timeout` | `2m` | `fetcher.pullTimeout` |
 | `--public-url` | `http://<fullname>-fetcher.<ns>.svc:8080` | derived from the release |
-| `--signing-key-file` | `/etc/downlink-fetcher/signing-key` | Secret `<fullname>-fetcher-signing` |
+| `--signing-key-secret` | `downlink-fetcher-signing` | `<fullname>-fetcher-signing`, created by the fetcher on first start |
+| `--namespace` | `$POD_NAMESPACE` | downward API |

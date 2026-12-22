@@ -38,7 +38,12 @@ spec:
             - --poll-interval={{ .Values.fetcher.pollInterval }}
             - --pull-timeout={{ .Values.fetcher.pullTimeout }}
             - --public-url={{ include "downlink.fetcherURL" . }}
-            - --signing-key-file=/etc/downlink-fetcher/signing-key
+            - --signing-key-secret={{ include "downlink.fullname" . }}-fetcher-signing
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -69,9 +74,6 @@ spec:
               mountPath: /var/lib/downlink-fetcher
             - name: tmp
               mountPath: /tmp
-            - name: signing-key
-              mountPath: /etc/downlink-fetcher
-              readOnly: true
           resources:
             {{- toYaml .Values.fetcher.resources | nindent 12 }}
       volumes:
@@ -84,7 +86,4 @@ spec:
           {{- end }}
         - name: tmp
           emptyDir: {}
-        - name: signing-key
-          secret:
-            secretName: {{ include "downlink.fullname" . }}-fetcher-signing
 {{- end }}
