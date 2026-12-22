@@ -362,9 +362,14 @@ var _ = Describe("Fetcher", Ordered, func() {
 		})
 		script := fmt.Sprintf(`for u in %q %q %q; do wget -q -S -O /dev/null "$u" 2>&1 | grep -m1 HTTP/; done`,
 			base, base+"?token=AAAA", repathed)
-		out, err := utils.Run(exec.Command("kubectl", "-n", "downlink-e2e-intruder", "run", "intruder", "--rm", "-i",
+		_, err = utils.Run(exec.Command("kubectl", "-n", "downlink-e2e-intruder", "run", "intruder",
 			"--restart=Never", "--image="+utils.RunnerStandInImage, "--image-pull-policy=IfNotPresent", "--",
 			"sh", "-c", script))
+		Expect(err).NotTo(HaveOccurred())
+		_, err = utils.Run(exec.Command("kubectl", "-n", "downlink-e2e-intruder", "wait", "pod/intruder",
+			"--for=jsonpath={.status.phase}=Succeeded", "--timeout=2m"))
+		Expect(err).NotTo(HaveOccurred())
+		out, err := utils.Run(exec.Command("kubectl", "-n", "downlink-e2e-intruder", "logs", "intruder"))
 		Expect(err).NotTo(HaveOccurred(), out)
 		Expect(strings.Count(out, "403")).To(Equal(3), out)
 		Expect(out).NotTo(ContainSubstring("200"))
