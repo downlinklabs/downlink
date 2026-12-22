@@ -45,14 +45,6 @@ func BuildAndLoadImage(image, dockerfile, context string) error {
 	return LoadImageToKindClusterWithName(image)
 }
 
-// PullAndLoadImage pulls a public image and loads it into kind.
-func PullAndLoadImage(image string) error {
-	if _, err := Run(exec.Command("docker", "pull", image)); err != nil {
-		return err
-	}
-	return LoadImageToKindClusterWithName(image)
-}
-
 // DeployGitFixture deploys the in-cluster git server used as a public git host.
 func DeployGitFixture() error {
 	if err := BuildAndLoadImage(GitFixtureImage, "operator/test/e2e/testdata/gitserver/Dockerfile",

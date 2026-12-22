@@ -130,9 +130,8 @@ var _ = Describe("Fetcher", Ordered, func() {
 		By("installing Argo Workflows")
 		Expect(utils.InstallArgo()).To(Succeed())
 
-		By("building and loading the fetcher, git fixture and runner stand-in images")
+		By("building and loading the fetcher and git fixture images")
 		Expect(utils.BuildAndLoadImage(fetcherImage, "fetcher/Dockerfile", ".")).To(Succeed())
-		Expect(utils.PullAndLoadImage(utils.RunnerStandInImage)).To(Succeed())
 		Expect(utils.DeployGitFixture()).To(Succeed())
 
 		By("deploying the operator and fetcher")
