@@ -100,7 +100,7 @@ func newReconcilerFixture() *reconcilerFixture {
 			Resolver:     resolver,
 			Preparer:     preparer,
 			Store:        &Store{Dir: GinkgoT().TempDir()},
-			Signer:       &Signer{Key: []byte("0123456789abcdef0123456789abcdef"), BaseURL: "http://fetcher"},
+			Signer:       &Signer{Key: []byte("0123456789abcdef0123456789abcdef"), BaseURL: fetcherBaseURL},
 			PollInterval: time.Minute,
 			PullTimeout:  time.Minute,
 			Now:          func() time.Time { return time.Unix(1_800_000_000, 0) },
@@ -360,7 +360,7 @@ var _ = Describe("Reconciler signing", func() {
 		f.reconcile(test)
 		before := f.source(test).URL
 
-		f.reconciler.Signer = &Signer{Key: []byte("fedcba9876543210fedcba9876543210"), BaseURL: "http://fetcher"}
+		f.reconciler.Signer = &Signer{Key: []byte("fedcba9876543210fedcba9876543210"), BaseURL: fetcherBaseURL}
 		f.reconcile(test)
 
 		after := f.source(test)

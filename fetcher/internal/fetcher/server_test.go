@@ -35,7 +35,7 @@ func newServerFixture(t *testing.T) *serverFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signer := &Signer{Key: []byte("0123456789abcdef0123456789abcdef"), BaseURL: "http://fetcher"}
+	signer := &Signer{Key: []byte("0123456789abcdef0123456789abcdef"), BaseURL: fetcherBaseURL}
 	logs := &strings.Builder{}
 	var mu sync.Mutex
 	logger := funcr.New(func(prefix, args string) {
