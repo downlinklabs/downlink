@@ -227,7 +227,9 @@ var _ = Describe("Fetcher", Ordered, func() {
 		good, err := utils.SeedGitFixture(fixtureRepo, "suite/PASS=good")
 		Expect(err).NotTo(HaveOccurred())
 		kubectlApply(gitSyntheticTest("us3-last-good", url, "main", "suite"))
-		waitSourceReady("us3-last-good")
+		Eventually(func() (string, error) {
+			return utils.JSONPath("synthetictest", fetcherNamespace, "us3-last-good", "{.status.source.revision}")
+		}).Should(Equal(good))
 
 		By("the git host becomes unreachable: SourceReady=False, runs continue on the last good commit")
 		_, err = utils.Run(exec.Command("kubectl", "-n", utils.GitFixtureNamespace, "delete", "svc", "gitserver"))
@@ -281,7 +283,9 @@ var _ = Describe("Fetcher", Ordered, func() {
 		head, err := utils.SeedGitFixture(fixtureRepo, "suite/PASS=us4")
 		Expect(err).NotTo(HaveOccurred())
 		kubectlApply(gitSyntheticTest("us4-outage", url, "main", "suite"))
-		waitSourceReady("us4-outage")
+		Eventually(func() (string, error) {
+			return utils.JSONPath("synthetictest", fetcherNamespace, "us4-outage", "{.status.source.revision}")
+		}).Should(Equal(head))
 
 		By("runs fail as SourceFetchFailed/Unreachable while the fetcher is down")
 		_, err = utils.Run(exec.Command("kubectl", "-n", namespace, "scale", "deploy", fetcherDeployment, "--replicas=0"))
