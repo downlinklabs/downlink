@@ -330,13 +330,17 @@ var _ = Describe("Fetcher", Ordered, func() {
 			waitSourceReady(fmt.Sprintf("us5-%d", i))
 		}
 		time.Sleep(30 * time.Second)
-		_, err = utils.SeedGitFixture(repo, "p0/PASS=changed")
+		pushed, err := utils.SeedGitFixture(repo, "p0/PASS=changed")
 		Expect(err).NotTo(HaveOccurred())
-		time.Sleep(30 * time.Second)
+		for i := range 10 {
+			Eventually(func() (string, error) {
+				return utils.JSONPath("synthetictest", fetcherNamespace, fmt.Sprintf("us5-%d", i), "{.status.source.revision}")
+			}).Should(Equal(pushed))
+		}
 
 		checks := fetcherMetric(`downlink_fetcher_checks_total{`) - checksBefore
 		pulls := fetcherMetric(`downlink_fetcher_pulls_total{outcome="success"`) - pullsBefore
-		Expect(checks).To(BeNumerically("<=", 8), "about one check per 10s poll for all ten tests over ~60s")
+		Expect(checks).To(BeNumerically("<=", 12), "about one check per 10s poll for all ten tests, not one per test")
 		Expect(pulls).To(BeNumerically("==", 2), "the initial commit and the pushed one")
 	})
 
