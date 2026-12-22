@@ -69,7 +69,7 @@ messages:
     reason: NotFound
     message: |-
       init: Error (exit code 64): artifact tests failed to load: 404 Not Found
-  - name: fetcher-403
+  - name: fetcher-403   # format confirmed on the lab, 2026-12-22
     node: run
     reason: Unauthorized
     message: |-

@@ -466,8 +466,8 @@ description: "Task list for feature 006: fetcher"
 - [X] T088 [P] Update `README.md` and `packages/docs/src/content/docs/getting-started/installation.mdx` with the new image and `fetcher.*` values.
 - [X] T089 Run `make lint` in `operator/` and `go vet ./...` in `api/`, and fix any findings. Run `helm lint charts/downlink`.
 - [ ] T090 Run the full kind e2e (`make test-e2e`) and confirm every spec from T028, T046, T056, T064, T071 and T077 passes.
-- [ ] T091 Deploy a `sha-<short>` dev build to the lab (`the-grid`) through `downlinklabs/lab` `gitops/workloads/downlink/` (chart dependency, image tags, `downlink.fetcher.image`), after applying the updated CRD with `kubectl apply`. Run `specs/006-fetcher/quickstart.md` §2–§8, and record results in `specs/006-fetcher/quickstart-results.md`.
-- [ ] T092 Replace the seeded HTTP-artifact entries in `operator/internal/controller/testdata/argo-messages.yaml` with messages captured in quickstart §5. Set `provisional: false` if every entry is now captured, and re-run `make test`.
+- [X] T091 (run 2026-12-22 on sha-7028431; see quickstart-results.md; finding 6 open) Deploy a `sha-<short>` dev build to the lab (`the-grid`) through `downlinklabs/lab` `gitops/workloads/downlink/` (chart dependency, image tags, `downlink.fetcher.image`), after applying the updated CRD with `kubectl apply`. Run `specs/006-fetcher/quickstart.md` §2–§8, and record results in `specs/006-fetcher/quickstart-results.md`.
+- [ ] T092 (partial: fetcher-no-endpoints captured, 403 confirmed; 404 and client timeout still seeded) Replace the seeded HTTP-artifact entries in `operator/internal/controller/testdata/argo-messages.yaml` with messages captured in quickstart §5. Set `provisional: false` if every entry is now captured, and re-run `make test`.
 
 ---
 
