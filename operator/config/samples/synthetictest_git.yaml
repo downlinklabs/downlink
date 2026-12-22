@@ -11,6 +11,7 @@ spec:
   entrypoint: run
   # Set until #25 is fixed: on-demand runs triggered through the API do not get the operator's default runner image.
   container:
+    name: playwright
     image: ghcr.io/downlinklabs/playwright-runner:runner-v0.3.0
   source:
     git:

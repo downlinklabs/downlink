@@ -15,7 +15,7 @@ Cluster-internal HTTP, served by `downlink-fetcher` on its ClusterIP Service. No
 - `Content-Length`
 - `Digest: sha-256=<base64>` (matches `history[].digest`)
 - `Cache-Control: no-store`
-- Body: a deterministic tar.gz whose root is the content at `path` (R4). Argo untars it into `/app/tests`.
+- Body: a deterministic tar.gz with a single top-level directory `tests/` holding the content at `path` (R4). Argo renames a lone top-level entry to the artifact path, so `/app/tests` is always a directory, even for a one-file source.
 
 Rules:
 - The token check comes first, so an unauthorised caller learns nothing about which artifacts or revisions exist.

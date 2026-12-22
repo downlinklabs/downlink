@@ -90,13 +90,13 @@ func TestArchiveEntries(t *testing.T) {
 		switch {
 		case h.Typeflag == tar.TypeDir && h.Mode != 0o755:
 			t.Errorf("dir %s mode = %o, want 755", h.Name, h.Mode)
-		case h.Name == execFile && h.Mode != 0o755:
+		case h.Name == "tests/"+execFile && h.Mode != 0o755:
 			t.Errorf("executable mode = %o, want 755", h.Mode)
-		case h.Name == passFile && h.Mode != 0o644:
+		case h.Name == "tests/"+passFile && h.Mode != 0o644:
 			t.Errorf("file mode = %o, want 644", h.Mode)
 		}
 	}
-	want := []string{"a/", passFile, execFile}
+	want := []string{"tests/", "tests/" + "a/", "tests/" + passFile, "tests/" + execFile}
 	if len(names) != len(want) {
 		t.Fatalf("entries = %v, want %v", names, want)
 	}
@@ -104,5 +104,20 @@ func TestArchiveEntries(t *testing.T) {
 		if names[i] != want[i] {
 			t.Fatalf("entries = %v, want %v", names, want)
 		}
+	}
+}
+
+func TestArchiveWrapsASingleFileInTheTestsDirectory(t *testing.T) {
+	data, _, err := Archive(writeTree(t, map[string]string{"only.spec.ts": "x"}), time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers := readArchive(t, data)
+	if len(headers) != 2 || headers[0].Name != "tests/" || headers[1].Name != "tests/only.spec.ts" {
+		names := make([]string, 0, len(headers))
+		for _, h := range headers {
+			names = append(names, h.Name)
+		}
+		t.Errorf("entries = %v, want [tests/ tests/only.spec.ts]", names)
 	}
 }

@@ -14,8 +14,12 @@ import (
 	"time"
 )
 
-// Archive packs the contents of dir into a tar.gz whose bytes depend only on the file names, contents and
-// executable bits, so the same tree always yields the same digest. Every entry gets mtime.
+// ArchiveRoot is the single top-level directory of every archive. Argo renames a lone top-level entry to the
+// artifact path, so wrapping the content keeps a one-file source a directory at /app/tests.
+const ArchiveRoot = "tests"
+
+// Archive packs the contents of dir under ArchiveRoot into a tar.gz whose bytes depend only on the file names,
+// contents and executable bits, so the same tree always yields the same digest. Every entry gets mtime.
 func Archive(dir string, mtime time.Time) ([]byte, string, error) {
 	var paths []string
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -35,6 +39,10 @@ func Archive(dir string, mtime time.Time) ([]byte, string, error) {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
+	root := &tar.Header{Name: ArchiveRoot + "/", Typeflag: tar.TypeDir, Mode: 0o755, ModTime: mtime, Format: tar.FormatPAX}
+	if err := tw.WriteHeader(root); err != nil {
+		return nil, "", err
+	}
 	for _, p := range paths {
 		if err := addEntry(tw, dir, p, mtime); err != nil {
 			return nil, "", err
@@ -59,7 +67,7 @@ func addEntry(tw *tar.Writer, root, p string, mtime time.Time) error {
 	if err != nil {
 		return err
 	}
-	header := &tar.Header{Name: filepath.ToSlash(rel), ModTime: mtime, Format: tar.FormatPAX}
+	header := &tar.Header{Name: ArchiveRoot + "/" + filepath.ToSlash(rel), ModTime: mtime, Format: tar.FormatPAX}
 	switch {
 	case info.IsDir():
 		header.Typeflag, header.Name, header.Mode = tar.TypeDir, header.Name+"/", 0o755

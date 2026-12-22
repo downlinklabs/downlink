@@ -369,3 +369,28 @@ var _ = Describe("Reconciler signing", func() {
 		Expect(after.History[0].URL).To(Equal(after.URL))
 	})
 })
+
+var _ = Describe("Reconciler head replacement", func() {
+	It("replaces the offered archive when the same revision is re-prepared with a different digest", func() {
+		f := newReconcilerFixture()
+		f.resolver.set(f.url, shaA)
+		test := f.createTest("redigest", gitSpec(f.url, "main", ""))
+		f.reconcile(test)
+		good := f.source(test)
+
+		stale := good.DeepCopy()
+		stale.Digest = "sha256:" + strings.Repeat("0", 64)
+		stale.History[0].Digest = stale.Digest
+		stored := &downlinkv1alpha1.SyntheticTest{}
+		Expect(k8sClient.Get(suiteCtx, client.ObjectKeyFromObject(test), stored)).To(Succeed())
+		stored.Status.Source = stale
+		Expect(k8sClient.Status().Update(suiteCtx, stored)).To(Succeed())
+
+		f.reconcile(test)
+
+		after := f.source(test)
+		Expect(after.Digest).To(Equal(good.Digest))
+		Expect(after.History).To(HaveLen(1))
+		Expect(after.History[0].Digest).To(Equal(good.Digest))
+	})
+})

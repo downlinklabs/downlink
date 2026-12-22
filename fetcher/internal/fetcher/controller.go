@@ -89,10 +89,16 @@ func (r *Reconciler) nextStatus(ctx context.Context, test *downlinkv1alpha1.Synt
 	}
 	next.LastError = nil
 	r.Metrics.CheckSucceeded(test.Namespace, test.Name)
-	if len(next.History) > 0 && next.History[0].Revision == entry.Revision && next.History[0].SourceHash == entry.SourceHash {
+	sameRevision := len(next.History) > 0 && next.History[0].Revision == entry.Revision &&
+		next.History[0].SourceHash == entry.SourceHash
+	switch {
+	case sameRevision && next.History[0].Digest == entry.Digest:
 		return next
+	case sameRevision:
+		next.History[0] = *entry
+	default:
+		next.History = append([]downlinkv1alpha1.SourceRevision{*entry}, next.History...)
 	}
-	next.History = append([]downlinkv1alpha1.SourceRevision{*entry}, next.History...)
 	if len(next.History) > maxHistory {
 		next.History = next.History[:maxHistory]
 	}
