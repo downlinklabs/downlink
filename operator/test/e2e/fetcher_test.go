@@ -37,6 +37,7 @@ spec:
   schedule: "0 0 1 1 *"
   entrypoint: run
   container:
+    name: runner
     image: %s
     imagePullPolicy: IfNotPresent
     command: ["sh", "-c", "ls -R /app/tests && test -f /app/tests/PASS -o -f /app/tests/single.spec.ts"]
