@@ -16,6 +16,9 @@ const (
 	testGitURL         = "https://example.com/r.git"
 	testBucketURL      = "s3://acme/"
 	testPushgatewayURL = "http://pushgateway:9091"
+	testGitRef         = "main"
+	testRunnerImage    = "test-runner:v1"
+	testOCIRef         = "ghcr.io/acme/tests:v1"
 )
 
 func newSyntheticTest(name string, source downlinkv1alpha1.SyntheticTestSource) *downlinkv1alpha1.SyntheticTest {

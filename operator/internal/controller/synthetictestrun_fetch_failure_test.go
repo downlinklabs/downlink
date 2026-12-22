@@ -188,7 +188,7 @@ var _ = Describe("SyntheticTestRun fetch failures", func() {
 		wf.Spec.Entrypoint = builderpkg.TestRunTemplate
 		wf.Spec.Templates = []wfv1.Template{{
 			Name:      builderpkg.TestRunTemplate,
-			Inputs:    wfv1.Inputs{Artifacts: wfv1.Artifacts{{Name: "tests", Path: "/tests"}}},
+			Inputs:    wfv1.Inputs{Artifacts: wfv1.Artifacts{{Name: builderpkg.TestsArtifactName, Path: "/tests"}}},
 			Container: &corev1.Container{Name: "main", Image: "runner"},
 		}}
 		createWorkflow(withRunNode(wf, wfv1.NodeFailed, message))

@@ -43,6 +43,9 @@ Key values you can override with `--set` or a `values.yaml` file:
 |-------|-------------|---------|
 | `operator.image` | Operator image to use | `""` |
 | `runner.image` | Runner image for test execution | `""` |
+| `fetcher.enabled` | Run the fetcher, which pulls git test sources (see the [fetcher guide](/guides/fetcher/)) | `true` |
+| `fetcher.image` | Fetcher image | `""` |
+| `fetcher.pollInterval` | How often each git source is checked for a new commit | `1m` |
 | `workloadNamespace` | Namespace where test workloads run | `downlink` |
 | `argo-workflows.enabled` | Deploy Argo Workflows as a dependency | `true` |
 | `pushgateway.enabled` | Deploy Prometheus Pushgateway | `true` |

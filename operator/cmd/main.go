@@ -90,6 +90,9 @@ func main() {
 		"Default container image for runner pods (overridden by SyntheticTest spec.container.image)")
 	flag.StringVar(&pushgatewayURL, "pushgateway-url", "",
 		"Pushgateway URL injected as PUSHGATEWAY_URL env var into every CronWorkflow")
+	var fetcherEnabled bool
+	flag.BoolVar(&fetcherEnabled, "fetcher-enabled", false,
+		"Run git-source SyntheticTests from content prepared by the downlink-fetcher")
 	opts := zap.Options{
 		Development: true,
 	}
@@ -215,6 +218,7 @@ func main() {
 		Client:          mgr.GetClient(),
 		Scheme:          mgr.GetScheme(),
 		WorkflowBuilder: &builder.DefaultWorkflowBuilder{RunnerImage: runnerImage, PushgatewayURL: pushgatewayURL},
+		FetcherEnabled:  fetcherEnabled,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "SyntheticTest")
 		os.Exit(1)

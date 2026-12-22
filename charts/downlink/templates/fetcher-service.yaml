@@ -1,0 +1,23 @@
+{{- if .Values.fetcher.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "downlink.fullname" . }}-fetcher
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "downlink.labels" . | nindent 4 }}
+    app.kubernetes.io/component: fetcher
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "downlink.fetcherSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+    - name: metrics
+      port: 8081
+      targetPort: metrics
+      protocol: TCP
+{{- end }}

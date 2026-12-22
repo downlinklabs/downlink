@@ -17,6 +17,7 @@ on:
     paths:
       - "operator/**"
       - "api/**"
+      - "fetcher/**"
       - "playwright-runner/**"
       - "packages/synthetics/**"
       - "charts/**"
@@ -69,6 +70,9 @@ jobs:
           - image: synthetics-api
             context: .
             file: api/Dockerfile
+          - image: downlink-fetcher
+            context: .
+            file: fetcher/Dockerfile
           - image: playwright-runner
             context: .
             file: playwright-runner/Dockerfile
@@ -121,6 +125,7 @@ jobs:
           yq -i '
             .operator.image = strenv(REGISTRY) + "/synthetics-operator:" + strenv(TAG) |
             .api.image      = strenv(REGISTRY) + "/synthetics-api:" + strenv(TAG) |
+            .fetcher.image  = strenv(REGISTRY) + "/downlink-fetcher:" + strenv(TAG) |
             .runner.image   = strenv(REGISTRY) + "/playwright-runner:" + strenv(TAG)
           ' charts/downlink/values.yaml
 

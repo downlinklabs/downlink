@@ -48,6 +48,7 @@ type SyntheticTestReconciler struct {
 	client.Client
 	Scheme          *runtime.Scheme
 	WorkflowBuilder builder.WorkflowBuilder
+	FetcherEnabled  bool
 }
 
 // +kubebuilder:rbac:groups=downlinklabs.io,resources=synthetictests,verbs=get;list;watch;create;update;patch;delete
@@ -73,84 +74,28 @@ func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		return ctrl.Result{}, err
 	}
 
-	if err := r.ensureInlineSourceConfigMap(ctx, syntheticTest); err != nil {
+	external := syntheticTest.Spec.Source.Type() != downlinkv1alpha1.SourceTypeInline
+	if err := r.reconcileSourceReady(ctx, syntheticTest, external); err != nil {
 		return ctrl.Result{}, err
 	}
-
-	saName := syntheticTest.Name
-	if syntheticTest.Spec.ServiceAccountName != nil && *syntheticTest.Spec.ServiceAccountName != "" {
-		saName = *syntheticTest.Spec.ServiceAccountName
-	}
-	serviceAccount := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      saName,
-			Namespace: syntheticTest.Namespace,
-		},
-	}
-	if err := ctrl.SetControllerReference(syntheticTest, serviceAccount, r.Scheme); err != nil {
-		return ctrl.Result{}, err
-	}
-	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, serviceAccount, func() error {
-		if syntheticTest.Spec.ArtifactStorage != nil &&
-			syntheticTest.Spec.ArtifactStorage.Enabled &&
-			len(syntheticTest.Spec.ArtifactStorage.ServiceAccountAnnotations) > 0 {
-			if serviceAccount.Annotations == nil {
-				serviceAccount.Annotations = make(map[string]string)
-			}
-			for k, v := range syntheticTest.Spec.ArtifactStorage.ServiceAccountAnnotations {
-				serviceAccount.Annotations[k] = v
-			}
+	if !external {
+		if err := r.ensureInlineSourceConfigMap(ctx, syntheticTest); err != nil {
+			return ctrl.Result{}, err
 		}
-		return ctrl.SetControllerReference(syntheticTest, serviceAccount, r.Scheme)
-	}); err != nil {
+	}
+
+	if err := r.reconcileRunIdentity(ctx, syntheticTest); err != nil {
 		return ctrl.Result{}, err
 	}
 
-	role := &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      syntheticTest.Name,
-			Namespace: syntheticTest.Namespace,
-		},
-		Rules: []rbacv1.PolicyRule{
-			{
-				APIGroups: []string{"argoproj.io"},
-				Resources: []string{"workflowtaskresults"},
-				Verbs:     []string{"create", "patch"},
-			},
-		},
-	}
-
-	if err := ctrl.SetControllerReference(syntheticTest, role, r.Scheme); err != nil {
-		return ctrl.Result{}, err
-	}
-	if err := r.Create(ctx, role); err != nil && !errors.IsAlreadyExists(err) {
-		return ctrl.Result{}, err
-	}
-
-	rb := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      syntheticTest.Name,
-			Namespace: syntheticTest.Namespace,
-		},
-		RoleRef: rbacv1.RoleRef{
-			APIGroup: "rbac.authorization.k8s.io",
-			Kind:     "Role",
-			Name:     syntheticTest.Name,
-		},
-		Subjects: []rbacv1.Subject{
-			{
-				Kind:      "ServiceAccount",
-				Name:      saName,
-				Namespace: syntheticTest.Namespace,
-			},
-		},
-	}
-
-	if err := ctrl.SetControllerReference(syntheticTest, rb, r.Scheme); err != nil {
-		return ctrl.Result{}, err
-	}
-	if err := r.Create(ctx, rb); err != nil && !errors.IsAlreadyExists(err) {
-		return ctrl.Result{}, err
+	if external && !downlinkv1alpha1.Schedulable(syntheticTest) {
+		if err := r.deleteCronWorkflow(ctx, syntheticTest); err != nil {
+			return ctrl.Result{}, err
+		}
+		if err := r.pruneInlineSourceConfigMaps(ctx, syntheticTest); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{}, r.reconcileArtifactRepository(ctx, syntheticTest)
 	}
 
 	workflow, err := r.WorkflowBuilder.BuildCronWorkflow(ctx, syntheticTest)
@@ -184,6 +129,85 @@ func (r *SyntheticTestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 
 	_ = log
 	return ctrl.Result{}, nil
+}
+
+func (r *SyntheticTestReconciler) reconcileRunIdentity(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) error {
+	saName := test.Name
+	if test.Spec.ServiceAccountName != nil && *test.Spec.ServiceAccountName != "" {
+		saName = *test.Spec.ServiceAccountName
+	}
+	serviceAccount := &corev1.ServiceAccount{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      saName,
+			Namespace: test.Namespace,
+		},
+	}
+	if err := ctrl.SetControllerReference(test, serviceAccount, r.Scheme); err != nil {
+		return err
+	}
+	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, serviceAccount, func() error {
+		if test.Spec.ArtifactStorage != nil &&
+			test.Spec.ArtifactStorage.Enabled &&
+			len(test.Spec.ArtifactStorage.ServiceAccountAnnotations) > 0 {
+			if serviceAccount.Annotations == nil {
+				serviceAccount.Annotations = make(map[string]string)
+			}
+			for k, v := range test.Spec.ArtifactStorage.ServiceAccountAnnotations {
+				serviceAccount.Annotations[k] = v
+			}
+		}
+		return ctrl.SetControllerReference(test, serviceAccount, r.Scheme)
+	}); err != nil {
+		return err
+	}
+
+	role := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      test.Name,
+			Namespace: test.Namespace,
+		},
+		Rules: []rbacv1.PolicyRule{
+			{
+				APIGroups: []string{"argoproj.io"},
+				Resources: []string{"workflowtaskresults"},
+				Verbs:     []string{"create", "patch"},
+			},
+		},
+	}
+
+	if err := ctrl.SetControllerReference(test, role, r.Scheme); err != nil {
+		return err
+	}
+	if err := r.Create(ctx, role); err != nil && !errors.IsAlreadyExists(err) {
+		return err
+	}
+
+	rb := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      test.Name,
+			Namespace: test.Namespace,
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: "rbac.authorization.k8s.io",
+			Kind:     "Role",
+			Name:     test.Name,
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      "ServiceAccount",
+				Name:      saName,
+				Namespace: test.Namespace,
+			},
+		},
+	}
+
+	if err := ctrl.SetControllerReference(test, rb, r.Scheme); err != nil {
+		return err
+	}
+	if err := r.Create(ctx, rb); err != nil && !errors.IsAlreadyExists(err) {
+		return err
+	}
+	return nil
 }
 
 const (
@@ -263,13 +287,22 @@ func sourceGeneration(configMap corev1.ConfigMap) int64 {
 	return generation
 }
 
-var supportedSourceTypes = map[downlinkv1alpha1.SourceType]bool{
-	downlinkv1alpha1.SourceTypeInline: true,
+func (r *SyntheticTestReconciler) sourceSupport(sourceType downlinkv1alpha1.SourceType) (bool, string) {
+	switch {
+	case sourceType == downlinkv1alpha1.SourceTypeInline:
+		return true, ""
+	case sourceType == downlinkv1alpha1.SourceTypeGit && r.FetcherEnabled:
+		return true, ""
+	case sourceType == downlinkv1alpha1.SourceTypeGit:
+		return false, fmt.Sprintf("source type %q is not supported by this installation: fetcher is not enabled", sourceType)
+	default:
+		return false, fmt.Sprintf("source type %q is not supported by this operator version", sourceType)
+	}
 }
 
 func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) (bool, error) {
 	sourceType := test.Spec.Source.Type()
-	supported := supportedSourceTypes[sourceType]
+	supported, unsupportedMessage := r.sourceSupport(sourceType)
 
 	condition := metav1.Condition{
 		Type:               downlinkv1alpha1.ConditionSourceSupported,
@@ -281,7 +314,7 @@ func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, te
 	if !supported {
 		condition.Status = metav1.ConditionFalse
 		condition.Reason = downlinkv1alpha1.ReasonUnsupportedSourceType
-		condition.Message = fmt.Sprintf("source type %q is not supported by this operator version", sourceType)
+		condition.Message = unsupportedMessage
 	}
 
 	patch := client.MergeFrom(test.DeepCopy())
@@ -292,13 +325,39 @@ func (r *SyntheticTestReconciler) reconcileSourceSupport(ctx context.Context, te
 	}
 
 	if !supported {
-		staleSchedule := &wfv1.CronWorkflow{ObjectMeta: metav1.ObjectMeta{Name: test.Name, Namespace: test.Namespace}}
-		if err := r.Delete(ctx, staleSchedule); client.IgnoreNotFound(err) != nil {
+		if meta.FindStatusCondition(test.Status.Conditions, downlinkv1alpha1.ConditionSourceReady) != nil {
+			patch := client.MergeFrom(test.DeepCopy())
+			meta.RemoveStatusCondition(&test.Status.Conditions, downlinkv1alpha1.ConditionSourceReady)
+			if err := r.Status().Patch(ctx, test, patch); err != nil {
+				return false, err
+			}
+		}
+		if err := r.deleteCronWorkflow(ctx, test); err != nil {
 			return false, err
 		}
 	}
 
 	return supported, nil
+}
+
+func (r *SyntheticTestReconciler) deleteCronWorkflow(ctx context.Context, test *downlinkv1alpha1.SyntheticTest) error {
+	staleSchedule := &wfv1.CronWorkflow{ObjectMeta: metav1.ObjectMeta{Name: test.Name, Namespace: test.Namespace}}
+	return client.IgnoreNotFound(r.Delete(ctx, staleSchedule))
+}
+
+func (r *SyntheticTestReconciler) reconcileSourceReady(ctx context.Context, test *downlinkv1alpha1.SyntheticTest,
+	external bool) error {
+	patch := client.MergeFrom(test.DeepCopy())
+	changed := false
+	if external {
+		changed = meta.SetStatusCondition(&test.Status.Conditions, sourceReadyCondition(test))
+	} else {
+		changed = meta.RemoveStatusCondition(&test.Status.Conditions, downlinkv1alpha1.ConditionSourceReady)
+	}
+	if !changed {
+		return nil
+	}
+	return r.Status().Patch(ctx, test, patch)
 }
 
 // artifactRepoS3 is the schema for the s3 section of an Argo artifact repository ConfigMap entry.

@@ -1,0 +1,90 @@
+{{- if .Values.fetcher.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "downlink.fullname" . }}-fetcher
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "downlink.labels" . | nindent 4 }}
+    app.kubernetes.io/component: fetcher
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "downlink.fetcherSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "downlink.fetcherSelectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "downlink.fullname" . }}-fetcher
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fetcher
+          image: {{ .Values.fetcher.image }}
+          args:
+            - --bind-address=:8080
+            - --metrics-bind-address=:8081
+            - --data-dir=/var/lib/downlink-fetcher
+            - --poll-interval={{ .Values.fetcher.pollInterval }}
+            - --pull-timeout={{ .Values.fetcher.pullTimeout }}
+            - --public-url={{ include "downlink.fetcherURL" . }}
+            - --signing-key-file=/etc/downlink-fetcher/signing-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - "ALL"
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 8081
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/downlink-fetcher
+            - name: tmp
+              mountPath: /tmp
+            - name: signing-key
+              mountPath: /etc/downlink-fetcher
+              readOnly: true
+          resources:
+            {{- toYaml .Values.fetcher.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.fetcher.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "downlink.fullname" . }}-fetcher
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+        - name: signing-key
+          secret:
+            secretName: {{ include "downlink.fullname" . }}-fetcher-signing
+{{- end }}

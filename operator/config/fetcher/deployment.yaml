@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fetcher
+  namespace: system
+  labels:
+    app.kubernetes.io/name: synthetics-operator
+    app.kubernetes.io/component: fetcher
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: synthetics-operator
+      app.kubernetes.io/component: fetcher
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: synthetics-operator
+        app.kubernetes.io/component: fetcher
+    spec:
+      serviceAccountName: fetcher
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: fetcher
+        image: fetcher:latest
+        args:
+        - --bind-address=:8080
+        - --metrics-bind-address=:8081
+        - --data-dir=/var/lib/downlink-fetcher
+        - --public-url=http://synthetics-operator-fetcher.synthetics-operator-system.svc:8080
+        - --signing-key-file=/etc/downlink-fetcher/signing-key
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: metrics
+          containerPort: 8081
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/downlink-fetcher
+        - name: tmp
+          mountPath: /tmp
+        - name: signing-key
+          mountPath: /etc/downlink-fetcher
+          readOnly: true
+      volumes:
+      - name: data
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      - name: signing-key
+        secret:
+          secretName: synthetics-operator-fetcher-signing

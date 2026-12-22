@@ -59,6 +59,21 @@ app.kubernetes.io/component: api
 {{- end }}
 
 {{/*
+Fetcher selector labels.
+*/}}
+{{- define "downlink.fetcherSelectorLabels" -}}
+{{ include "downlink.selectorLabels" . }}
+app.kubernetes.io/component: fetcher
+{{- end }}
+
+{{/*
+Fetcher download base URL, reachable from run pods in any namespace.
+*/}}
+{{- define "downlink.fetcherURL" -}}
+{{- printf "http://%s-fetcher.%s.svc:8080" (include "downlink.fullname" .) .Release.Namespace }}
+{{- end }}
+
+{{/*
 Pushgateway URL — bundled service when enabled, otherwise the user-supplied external URL.
 */}}
 {{- define "downlink.pushgatewayURL" -}}

@@ -11,6 +11,8 @@ COPY operator/go.mod operator/go.mod
 COPY operator/go.sum operator/go.sum
 COPY api/go.mod api/go.mod
 COPY api/go.sum api/go.sum
+COPY fetcher/go.mod fetcher/go.mod
+COPY fetcher/go.sum fetcher/go.sum
 
 RUN go work sync && go mod download
 

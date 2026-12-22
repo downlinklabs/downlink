@@ -203,10 +203,10 @@ var _ = Describe("DefaultWorkflowBuilder", func() {
 		})
 
 		It("returns ErrUnsupportedSource for a source type it cannot run", func() {
-			test.Spec.Source = downlinkv1alpha1.SyntheticTestSource{Git: &downlinkv1alpha1.GitSource{URL: testGitURL}}
+			test.Spec.Source = downlinkv1alpha1.SyntheticTestSource{OCI: &downlinkv1alpha1.OCISource{Ref: testOCIRef}}
 			_, err := builder.BuildCronWorkflow(context.Background(), test)
 			Expect(err).To(MatchError(builderpkg.ErrUnsupportedSource))
-			Expect(err.Error()).To(ContainSubstring(`"git"`))
+			Expect(err.Error()).To(ContainSubstring(`"oci"`))
 
 			_, err = builder.BuildWorkflow(context.Background(), test)
 			Expect(err).To(MatchError(builderpkg.ErrUnsupportedSource))

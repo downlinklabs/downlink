@@ -22,6 +22,30 @@ api:
       cpu: 200m
       memory: 64Mi
 
+fetcher:
+  # The fetcher pulls external test sources (git), caches each revision and serves it to runs.
+  # Git-source SyntheticTests only run while it is enabled.
+  enabled: true
+  image: ""
+  pollInterval: 1m
+  pullTimeout: 2m
+  persistence:
+    # Without persistence the cache lives in an emptyDir and is rebuilt after a restart.
+    enabled: false
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  networkPolicy:
+    # Defence in depth only: restricts ingress to the download and metrics ports.
+    enabled: false
+    # Peers allowed to scrape metrics, e.g. [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}].
+    metricsFrom: []
+
 runner:
   image: ""
   resources:

@@ -25,11 +25,13 @@ A SyntheticTest declares exactly one source for its Playwright tests in `spec.so
 | Source | Example | Status |
 |--------|---------|--------|
 | `inline` | [cache_v1alpha1_synthetictest.yaml](operator/config/samples/cache_v1alpha1_synthetictest.yaml) | Runs today |
-| `git` | [synthetictest_git.yaml](operator/config/samples/synthetictest_git.yaml) | Schema only |
+| `git` | [synthetictest_git.yaml](operator/config/samples/synthetictest_git.yaml) | Runs through the fetcher (public repositories) |
 | `bucket` | [synthetictest_bucket.yaml](operator/config/samples/synthetictest_bucket.yaml) | Schema only |
 | `oci` | [synthetictest_oci.yaml](operator/config/samples/synthetictest_oci.yaml) | Schema only |
 
-In this release only `inline` runs. A SyntheticTest using `git`, `bucket` or `oci` is accepted, but it reports `SourceSupported=False` in its status conditions and is not scheduled until that source's fetcher ships.
+`inline` and `git` run in this release. Git sources are pulled by the **fetcher**, a separate component installed with the chart. It checks each repository once a minute, prepares each new commit once, and serves it to runs, so runs never contact the git host. The SyntheticTest's `SourceReady` condition shows whether its source is ready. If a pull fails while the declaration is unchanged, runs keep using the last good commit. See the [fetcher guide](packages/docs/src/content/docs/guides/fetcher.md).
+
+A SyntheticTest using `bucket` or `oci` is accepted, but it reports `SourceSupported=False` in its status conditions and is not scheduled until that source's fetcher ships.
 
 Credentials never go in the SyntheticTest. Use workload identity through a ServiceAccount where the source supports it, and fall back to `secretRef`, which names a Secret in the same namespace.
 
@@ -37,7 +39,7 @@ The full contract every source keeps is in [ADR 0011](decisions/0011-syntheticte
 
 ### Which code did a run execute?
 
-Every SyntheticTestRun records the source type and the immutable revision of the test code it ran. For inline sources, the revision is the SHA-256 of the inline code.
+Every SyntheticTestRun records the source type and the immutable revision of the test code it ran. For inline sources, the revision is the SHA-256 of the inline code. For git sources, it is the full commit SHA, even when the SyntheticTest names a branch or tag.
 
 ```sh
 kubectl get synthetictestrun <run> -o jsonpath='{.status.source}'
@@ -50,4 +52,4 @@ When a probe starts failing, compare the revision of the last passing run with t
 
 ### When the source can't be fetched
 
-If a run cannot fetch its tests (bad credentials, missing object, storage down), the SyntheticTestRun ends in the phase `SourceFetchFailed` with a reason such as `Unauthorized` or `Unreachable`, instead of `Failed`. Fetch failures are kept out of the probe metrics and counted on `synthetic_source_fetch_failures_total`, so a storage outage does not look like an application outage. See the [fetch failures guide](packages/docs/src/content/docs/guides/fetch-failures.md) for the reasons and recommended alerting.
+If a run cannot fetch its tests (bad credentials, missing object, storage down, or the fetcher unavailable), the SyntheticTestRun ends in the phase `SourceFetchFailed` with a reason such as `Unauthorized` or `Unreachable`, instead of `Failed`. Fetch failures are kept out of the probe metrics and counted on `synthetic_source_fetch_failures_total`, so a storage outage does not look like an application outage. See the [fetch failures guide](packages/docs/src/content/docs/guides/fetch-failures.md) for the reasons and recommended alerting.

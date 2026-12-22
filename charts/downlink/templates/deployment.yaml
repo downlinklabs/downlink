@@ -32,6 +32,7 @@ spec:
             - --health-probe-bind-address=:8081
             - --runner-image={{ .Values.runner.image }}
             - --pushgateway-url={{ include "downlink.pushgatewayURL" . }}
+            - --fetcher-enabled={{ .Values.fetcher.enabled }}
             {{- if .Values.metrics.enabled }}
             - --metrics-bind-address=:{{ .Values.metrics.port }}
             - --metrics-secure=false

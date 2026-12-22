@@ -21,21 +21,36 @@ const (
 
 var DefaultCommand = []string{"npx", "playwright", "test"}
 
-var ErrUnsupportedSource = errors.New("source type cannot be run by this version")
+var (
+	ErrUnsupportedSource = errors.New("source type cannot be run by this version")
+	ErrSourceNotReady    = errors.New("source has not been prepared by the fetcher yet")
+)
+
+const TestsArtifactName = "tests"
 
 func requireRunnableSource(test *downlinkv1alpha1.SyntheticTest) error {
-	if sourceType := test.Spec.Source.Type(); sourceType != downlinkv1alpha1.SourceTypeInline {
+	switch sourceType := test.Spec.Source.Type(); sourceType {
+	case downlinkv1alpha1.SourceTypeInline:
+		return nil
+	case downlinkv1alpha1.SourceTypeGit:
+		if source := test.Status.Source; source == nil || source.Revision == "" || source.URL == "" {
+			return fmt.Errorf("SyntheticTest %s/%s: %w", test.Namespace, test.Name, ErrSourceNotReady)
+		}
+		return nil
+	default:
 		return fmt.Errorf("SyntheticTest %s/%s: source type %q: %w",
 			test.Namespace, test.Name, sourceType, ErrUnsupportedSource)
 	}
-	return nil
 }
 
 func sourceAnnotations(test *downlinkv1alpha1.SyntheticTest) map[string]string {
 	sourceType := test.Spec.Source.Type()
 	annotations := map[string]string{SourceTypeAnnotation: string(sourceType)}
-	if sourceType == downlinkv1alpha1.SourceTypeInline {
+	switch sourceType {
+	case downlinkv1alpha1.SourceTypeInline:
 		annotations[SourceRevisionAnnotation] = InlineRevision(test.Spec.Source.Inline)
+	case downlinkv1alpha1.SourceTypeGit:
+		annotations[SourceRevisionAnnotation] = test.Status.Source.Revision
 	}
 	return annotations
 }
@@ -114,8 +129,6 @@ func (b *DefaultWorkflowBuilder) BuildWorkflow(
 }
 
 func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *downlinkv1alpha1.SyntheticTest) wfv1.WorkflowSpec {
-	configMapName := InlineSourceConfigMapName(test.Name, test.Spec.Source.Inline)
-
 	container := test.Spec.Container
 	if container.Image == "" && b.RunnerImage != "" {
 		container.Image = b.RunnerImage
@@ -138,10 +151,6 @@ func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *downlinkv1alpha1.Synthe
 	if container.Name == "" {
 		container.Name = DefaultName
 	}
-	container.VolumeMounts = append(container.VolumeMounts, corev1.VolumeMount{
-		Name:      test.Name + "-source",
-		MountPath: testsMountPath,
-	})
 
 	template := wfv1.Template{
 		Name:      TestRunTemplate,
@@ -163,20 +172,33 @@ func (b *DefaultWorkflowBuilder) buildWorkflowSpec(test *downlinkv1alpha1.Synthe
 	workflowSpec := wfv1.WorkflowSpec{
 		ServiceAccountName: serviceAccountName(test),
 		Entrypoint:         test.Spec.Entrypoint,
-		Templates:          []wfv1.Template{template},
-		Volumes: []corev1.Volume{
+	}
+
+	if test.Spec.Source.Type() == downlinkv1alpha1.SourceTypeGit {
+		template.Inputs.Artifacts = wfv1.Artifacts{{
+			Name:             TestsArtifactName,
+			Path:             testsMountPath,
+			ArtifactLocation: wfv1.ArtifactLocation{HTTP: &wfv1.HTTPArtifact{URL: test.Status.Source.URL}},
+		}}
+	} else {
+		container.VolumeMounts = append(container.VolumeMounts, corev1.VolumeMount{
+			Name:      test.Name + "-source",
+			MountPath: testsMountPath,
+		})
+		workflowSpec.Volumes = []corev1.Volume{
 			{
 				Name: test.Name + "-source",
 				VolumeSource: corev1.VolumeSource{
 					ConfigMap: &corev1.ConfigMapVolumeSource{
 						LocalObjectReference: corev1.LocalObjectReference{
-							Name: configMapName,
+							Name: InlineSourceConfigMapName(test.Name, test.Spec.Source.Inline),
 						},
 					},
 				},
 			},
-		},
+		}
 	}
+	workflowSpec.Templates = []wfv1.Template{template}
 
 	if artifactStorageEnabled {
 		workflowSpec.ArtifactRepositoryRef = &wfv1.ArtifactRepositoryRef{
