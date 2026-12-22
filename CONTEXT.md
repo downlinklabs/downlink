@@ -28,8 +28,8 @@ _Avoid_: test container, playwright image
 Test code embedded directly in `SyntheticTest.Spec.Source.Inline` as a string. One member of the source union, and the only source type the operator can currently run. Stored in etcd via a ConfigMap. Limited to a single file and ~1 MB; appropriate for onboarding and simple probes.
 _Avoid_: embedded source, inline test
 
-**Git Source** _(schema only)_:
-Tests read from a git repository, declared in `SyntheticTest.Spec.Source.Git` by repository URL, ref (default `main`) and path. Reported as unsupported until the git fetcher ships.
+**Git Source**:
+Tests read from a git repository, declared in `SyntheticTest.Spec.Source.Git` by repository URL, ref (default `main`) and path. Prepared by the Fetcher. Public repositories over http(s) today; private repositories and SSH arrive with #18.
 _Avoid_: repo source, remote source
 
 **Bucket Source** _(schema only)_:
@@ -39,6 +39,18 @@ _Avoid_: S3 source, bundle source, remote source
 **OCI Source** _(schema only)_:
 Tests read from an OCI artifact in a container registry, declared in `SyntheticTest.Spec.Source.OCI` by artifact reference. Reported as unsupported until the OCI fetcher ships.
 _Avoid_: image source, registry source
+
+**Fetcher**:
+The `downlink-fetcher` component that pulls external test sources, prepares each revision once, and serves it to runs over signed, cluster-internal URLs. The only component that contacts a source's storage. Writes only `SyntheticTest.status.source`. Defined in ADR 0012.
+_Avoid_: source server, fetch step, puller
+
+**Prepared Source**:
+The archived content at a source's `path` for one resolved revision, held by the Fetcher and downloaded by runs into the runner's test directory. Kept for the current and two previous revisions.
+_Avoid_: bundle, artifact (Argo artifacts and artifact storage mean other things)
+
+**Source Ready**:
+The `SourceReady` condition on a SyntheticTest with an external source: `Pending` until the Fetcher has prepared the current declaration, `Ready` with the offered revision, or `False` with a fetch-failure reason. While the declaration is unchanged, a failing source keeps serving its last good revision.
+_Avoid_: source healthy, synced
 
 **Source Contract**:
 What every source type must do: place the tests in the runner's test directory, report the revision it placed, and finish successfully or with a classified fetch error. Defined in ADR 0011.

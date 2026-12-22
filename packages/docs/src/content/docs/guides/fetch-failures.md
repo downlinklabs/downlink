@@ -28,6 +28,8 @@ The parent `SyntheticTest`'s `status.lastRunPhase` shows `SourceFetchFailed` whe
 
 Inline tests are stored in the cluster, not fetched, so inline runs never end in `SourceFetchFailed`.
 
+Git sources are pulled by the [fetcher](/guides/fetcher/) before any run starts. Problems with the repository, ref or path are reported on the SyntheticTest's `SourceReady` condition, not as failed runs. A git run only ends in `SourceFetchFailed` when it cannot download its prepared tests from the fetcher.
+
 :::caution
 If you have scripts or dashboards that treat any phase other than `Succeeded` as a test failure, update them to handle `SourceFetchFailed` separately. Otherwise a storage outage will look like an application outage again.
 :::

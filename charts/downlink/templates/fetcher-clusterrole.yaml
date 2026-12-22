@@ -1,0 +1,20 @@
+{{- if .Values.fetcher.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "downlink.fullname" . }}-fetcher
+  labels:
+    {{- include "downlink.labels" . | nindent 4 }}
+rules:
+  # Watch SyntheticTests to learn which sources to prepare.
+  - apiGroups: ["downlinklabs.io"]
+    resources: ["synthetictests"]
+    verbs: ["get", "list", "watch"]
+  # The fetcher writes only status.source.
+  - apiGroups: ["downlinklabs.io"]
+    resources: ["synthetictests/status"]
+    verbs: ["patch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+{{- end }}

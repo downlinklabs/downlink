@@ -1,0 +1,25 @@
+{{- if and .Values.fetcher.enabled .Values.fetcher.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "downlink.fullname" . }}-fetcher
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "downlink.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "downlink.fetcherSelectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    # Runs in any namespace download prepared tests; signed URLs, not this policy, decide who may read what.
+    - ports:
+        - port: http
+    {{- with .Values.fetcher.networkPolicy.metricsFrom }}
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - port: metrics
+    {{- end }}
+{{- end }}

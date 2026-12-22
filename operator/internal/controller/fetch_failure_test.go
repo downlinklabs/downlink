@@ -2,8 +2,6 @@ package controller
 
 import (
 	"os"
-	"strings"
-	"unicode/utf8"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -61,7 +59,7 @@ func workflowWithNodes(phase wfv1.WorkflowPhase, nodes ...templateNode) *wfv1.Wo
 func withRunInputArtifact(wf *wfv1.Workflow) *wfv1.Workflow {
 	wf.Spec.Templates = append(wf.Spec.Templates, wfv1.Template{
 		Name:   builderpkg.TestRunTemplate,
-		Inputs: wfv1.Inputs{Artifacts: wfv1.Artifacts{{Name: "tests", Path: "/tests"}}},
+		Inputs: wfv1.Inputs{Artifacts: wfv1.Artifacts{{Name: builderpkg.TestsArtifactName, Path: "/tests"}}},
 	})
 	return wf
 }
@@ -177,6 +175,7 @@ var _ = Describe("classifyFetchFailure on captured Argo messages", func() {
 			}
 			Expect(failure).NotTo(BeNil(), m.Name)
 			Expect(failure.Reason).To(Equal(downlinkv1alpha1.FetchFailureReason(m.Reason)), m.Name)
+			Expect(failure.Message).NotTo(ContainSubstring("token="), m.Name)
 		}
 	})
 
@@ -222,6 +221,8 @@ var _ = Describe("reasonFromMessage", func() {
 		},
 		Entry("deadline exceeded", "context deadline exceeded", downlinkv1alpha1.FetchFailureTimeout, true),
 		Entry("i/o timeout", "read tcp: i/o timeout", downlinkv1alpha1.FetchFailureTimeout, true),
+		Entry("a connection that never opens is unreachable", "dial tcp 10.43.130.12:8080: i/o timeout",
+			downlinkv1alpha1.FetchFailureUnreachable, true),
 		Entry("timed out", "request timed out", downlinkv1alpha1.FetchFailureTimeout, true),
 		Entry("no such host", "lookup x: no such host", downlinkv1alpha1.FetchFailureUnreachable, true),
 		Entry("connection refused", "connect: connection refused", downlinkv1alpha1.FetchFailureUnreachable, true),
@@ -243,32 +244,4 @@ var _ = Describe("reasonFromMessage", func() {
 		Entry("earlier rows win", "403 after i/o timeout", downlinkv1alpha1.FetchFailureTimeout, true),
 		Entry("unrecognised text", "Error (exit code 1)", downlinkv1alpha1.FetchFailureReason(""), false),
 	)
-})
-
-var _ = Describe("sanitiseFetchMessage", func() {
-	DescribeTable("removes secrets and normalises text",
-		func(in, expected string) {
-			Expect(sanitiseFetchMessage(in)).To(Equal(expected))
-		},
-		Entry("empty", "", ""),
-		Entry("URL userinfo", "clone https://user:tok@host/repo.git failed", "clone https://host/repo.git failed"),
-		Entry("presigned query string", "get https://bucket.s3.amazonaws.com/key?X-Amz-Signature=abc&X-Amz-Credential=def failed",
-			"get https://bucket.s3.amazonaws.com/key failed"),
-		Entry("fragment", "see https://host/p#frag now", "see https://host/p now"),
-		Entry("secret-like pairs", "token=abc password=xyz region=eu", "token=[REDACTED] password=[REDACTED] region=eu"),
-		Entry("secret-like keys in any case", "X-Amz-Signature=abc Client_Secret=def", "X-Amz-Signature=[REDACTED] Client_Secret=[REDACTED]"),
-		Entry("whitespace collapsed", "a\n\tb   c", "a b c"),
-	)
-
-	It("truncates long messages to at most 1024 bytes on a rune boundary", func() {
-		long := strings.Repeat("é", 3000)
-		out := sanitiseFetchMessage(long)
-		Expect(len(out)).To(BeNumerically("<=", 1024))
-		Expect(utf8.ValidString(out)).To(BeTrue())
-		Expect(out).To(HaveSuffix("…"))
-	})
-
-	It("leaves short messages untruncated", func() {
-		Expect(sanitiseFetchMessage(strings.Repeat("a", 1024))).To(HaveLen(1024))
-	})
 })

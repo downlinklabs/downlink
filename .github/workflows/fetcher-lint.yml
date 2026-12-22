@@ -1,0 +1,26 @@
+name: Fetcher Lint
+
+on:
+  push:
+    paths:
+      - "fetcher/**"
+  pull_request:
+    paths:
+      - "fetcher/**"
+
+jobs:
+  lint:
+    name: Run on Ubuntu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: fetcher/go.mod
+
+      - name: Run linter
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+          working-directory: fetcher

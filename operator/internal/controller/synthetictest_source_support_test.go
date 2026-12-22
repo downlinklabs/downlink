@@ -75,7 +75,7 @@ var _ = Describe("SyntheticTest source support", func() {
 		cond := sourceSupportedCondition(st)
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 		Expect(cond.Reason).To(Equal(downlinkv1alpha1.ReasonUnsupportedSourceType))
-		Expect(cond.Message).To(ContainSubstring("git"))
+		Expect(cond.Message).To(Equal(`source type "git" is not supported by this installation: fetcher is not enabled`))
 		Expect(apierrors.IsNotFound(cronWorkflowErr(st))).To(BeTrue())
 
 		configMaps := &corev1.ConfigMapList{}

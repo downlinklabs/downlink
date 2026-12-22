@@ -152,6 +152,10 @@ type SyntheticTestStatus struct {
 	// +kubebuilder:validation:Optional
 	LastRunAt *metav1.Time `json:"lastRunAt,omitempty"`
 
+	// Source is the external test source the fetcher has prepared for runs. Absent for inline tests.
+	// +kubebuilder:validation:Optional
+	Source *SourceStatus `json:"source,omitempty"`
+
 	// Conditions report the observed state of the SyntheticTest, including whether its source type is supported.
 	// +listType=map
 	// +listMapKey=type
@@ -161,6 +165,10 @@ type SyntheticTestStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
+// +kubebuilder:printcolumn:name="Schedule",type=string,JSONPath=".spec.schedule"
+// +kubebuilder:printcolumn:name="Source",type=string,JSONPath=".status.conditions[?(@.type==\"SourceReady\")].reason"
+// +kubebuilder:printcolumn:name="Last Run",type=string,JSONPath=".status.lastRunPhase"
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=".metadata.creationTimestamp"
 
 // SyntheticTest is the Schema for the synthetictests API.
 type SyntheticTest struct {

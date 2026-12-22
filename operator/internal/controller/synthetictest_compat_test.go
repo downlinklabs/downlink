@@ -48,7 +48,7 @@ var _ = Describe("SyntheticTest inline compatibility", func() {
 	})
 
 	It("builds the same CronWorkflow spec for an inline source as before the source union", func() {
-		builder := &DefaultWorkflowBuilder{RunnerImage: "test-runner:v1", PushgatewayURL: testPushgatewayURL}
+		builder := &DefaultWorkflowBuilder{RunnerImage: testRunnerImage, PushgatewayURL: testPushgatewayURL}
 		st := newSyntheticTest("golden-inline", downlinkv1alpha1.SyntheticTestSource{Inline: sampleInline})
 
 		cw, err := builder.BuildCronWorkflow(ctx, st)

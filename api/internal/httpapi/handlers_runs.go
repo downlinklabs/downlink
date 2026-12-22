@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -110,7 +111,16 @@ func (h *RunsHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if syntheticTest.Spec.Source.Type() == downlinkv1alpha1.SourceTypeGit && !downlinkv1alpha1.Schedulable(&syntheticTest) {
+		writeSourceNotReady(w, &syntheticTest)
+		return
+	}
+
 	workflow, err := h.builder.BuildWorkflow(ctx, &syntheticTest)
+	if errors.Is(err, builder.ErrSourceNotReady) {
+		writeSourceNotReady(w, &syntheticTest)
+		return
+	}
 	if errors.Is(err, builder.ErrUnsupportedSource) {
 		writeError(w, http.StatusBadRequest,
 			fmt.Sprintf("SyntheticTest %s/%s uses source type %q, which this version cannot run yet",
@@ -163,4 +173,18 @@ func randomHex(n int) string {
 	b := make([]byte, (n+1)/2)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)[:n]
+}
+
+const defaultSourceNotReadyMessage = "waiting for the fetcher to prepare this source"
+
+func writeSourceNotReady(w http.ResponseWriter, test *downlinkv1alpha1.SyntheticTest) {
+	message := defaultSourceNotReadyMessage
+	for _, conditionType := range []string{downlinkv1alpha1.ConditionSourceReady, downlinkv1alpha1.ConditionSourceSupported} {
+		if cond := meta.FindStatusCondition(test.Status.Conditions, conditionType); cond != nil &&
+			cond.Status != metav1.ConditionTrue && cond.Message != "" {
+			message = cond.Message
+			break
+		}
+	}
+	writeError(w, http.StatusConflict, "source not ready: "+message, "source_not_ready")
 }

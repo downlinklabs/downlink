@@ -4,15 +4,17 @@ metadata:
   labels:
     app.kubernetes.io/name: synthetics-operator
     app.kubernetes.io/managed-by: kustomize
-  name: git-synthetic
+  name: git-public
   namespace: downlink
 spec:
   schedule: "*/5 * * * *"
   entrypoint: run
+  # Set until #25 is fixed: on-demand runs triggered through the API do not get the operator's default runner image.
+  container:
+    name: playwright
+    image: ghcr.io/downlinklabs/playwright-runner:runner-v0.3.0
   source:
     git:
-      url: https://github.com/acme/synthetics.git
+      url: https://github.com/downlinklabs/downlink.git
       ref: main
-      path: checkout/
-      secretRef:
-        name: synthetics-git
+      path: examples/git-source

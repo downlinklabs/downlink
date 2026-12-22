@@ -1,0 +1,34 @@
+{{- if .Values.fetcher.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "downlink.fullname" . }}-fetcher
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "downlink.labels" . | nindent 4 }}
+rules:
+  # The fetcher creates its own signing key Secret on first start and reads it afterwards.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ printf "%s-fetcher-signing" (include "downlink.fullname" .) | quote }}]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "downlink.fullname" . }}-fetcher
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "downlink.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "downlink.fullname" . }}-fetcher
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "downlink.fullname" . }}-fetcher
+    namespace: {{ .Release.Namespace }}
+{{- end }}

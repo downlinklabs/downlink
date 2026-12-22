@@ -1,0 +1,18 @@
+{{- if and .Values.fetcher.enabled .Values.fetcher.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "downlink.fullname" . }}-fetcher
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "downlink.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with .Values.fetcher.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.fetcher.persistence.size }}
+{{- end }}

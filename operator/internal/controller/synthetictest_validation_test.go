@@ -33,7 +33,7 @@ var _ = Describe("SyntheticTest source validation", func() {
 		Entry("git and oci both set", "invalid-git-oci",
 			downlinkv1alpha1.SyntheticTestSource{
 				Git: &downlinkv1alpha1.GitSource{URL: testGitURL},
-				OCI: &downlinkv1alpha1.OCISource{Ref: "ghcr.io/acme/tests:v1"},
+				OCI: &downlinkv1alpha1.OCISource{Ref: testOCIRef},
 			}, exactlyOneSourceMessage),
 		Entry("git without a url", "invalid-git-no-url",
 			downlinkv1alpha1.SyntheticTestSource{Git: &downlinkv1alpha1.GitSource{}}, "spec.source.git.url"),

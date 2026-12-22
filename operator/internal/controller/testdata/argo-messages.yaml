@@ -45,3 +45,37 @@ messages:
     reason: none
     message: |-
       wait: Error (exit code 64): failed to put file: Get "http://nonexistent.invalid:9000/team-tests/?location=": dial tcp: lookup nonexistent.invalid on 10.43.0.10:53: no such host;
+  # Downloads from the downlink-fetcher (HTTP input artifact). fetcher-no-endpoints was captured on the lab
+  # (k3s, Argo v3.7, 2026-12-22): a Service with no ready endpoints drops connections, so the dial times out.
+  # The others are seeded from the Argo v3.7.14 HTTP artifact driver until captured.
+  - name: fetcher-no-endpoints
+    node: run
+    reason: Unreachable
+    message: |-
+      init: Error (exit code 64): artifact tests failed to load: Get "http://downlink-fetcher.downlink.svc:8080/v1/artifacts/downlink-quickstart/qs-move/a7d15359b01162a26e115837de9b70845feba56a.tar.gz?token=JECyHwMpZ6Nmxhxa2FUTy3dwDF7JtkvHqGawCjYBmYw": dial tcp 10.43.130.12:8080: i/o timeout
+  # Seeded:
+  - name: fetcher-connection-refused
+    node: run
+    reason: Unreachable
+    message: |-
+      init: Error (exit code 64): artifact tests failed to load: Get "http://downlink-fetcher.downlink.svc:8080/v1/artifacts/team-a/probe/3f2a9c1d5e8b7a6f4c3d2e1f0a9b8c7d6e5f4a3b.tar.gz?token=Qm9": dial tcp 10.43.12.7:8080: connect: connection refused
+  - name: fetcher-no-such-host
+    node: run
+    reason: Unreachable
+    message: |-
+      init: Error (exit code 64): artifact tests failed to load: Get "http://downlink-fetcher.downlink.svc:8080/v1/artifacts/team-a/probe/3f2a9c1d5e8b7a6f4c3d2e1f0a9b8c7d6e5f4a3b.tar.gz?token=Qm9": dial tcp: lookup downlink-fetcher.downlink.svc on 10.43.0.10:53: no such host
+  - name: fetcher-404
+    node: run
+    reason: NotFound
+    message: |-
+      init: Error (exit code 64): artifact tests failed to load: 404 Not Found
+  - name: fetcher-403   # format confirmed on the lab, 2026-12-22
+    node: run
+    reason: Unauthorized
+    message: |-
+      init: Error (exit code 64): artifact tests failed to load: loading content from http://downlink-fetcher.downlink.svc:8080/v1/artifacts/team-a/probe/3f2a9c1d5e8b7a6f4c3d2e1f0a9b8c7d6e5f4a3b.tar.gz?token=Qm9 failed with reason: 403 Forbidden
+  - name: fetcher-client-timeout
+    node: run
+    reason: Timeout
+    message: |-
+      init: Error (exit code 64): artifact tests failed to load: Get "http://downlink-fetcher.downlink.svc:8080/v1/artifacts/team-a/probe/3f2a9c1d5e8b7a6f4c3d2e1f0a9b8c7d6e5f4a3b.tar.gz?token=Qm9": net/http: request canceled (Client.Timeout exceeded while awaiting headers)

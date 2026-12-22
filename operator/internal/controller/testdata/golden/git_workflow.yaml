@@ -1,0 +1,37 @@
+metadata:
+  annotations:
+    downlinklabs.io/source-revision: 3f2a9c1d5e8b7a6f4c3d2e1f0a9b8c7d6e5f4a3b
+    downlinklabs.io/source-type: git
+  creationTimestamp: null
+  labels:
+    downlinklabs.io/synthetic-test: golden-git
+  name: golden-git
+  namespace: default
+spec:
+  arguments: {}
+  entrypoint: run
+  serviceAccountName: golden-git
+  templates:
+  - container:
+      command:
+      - npx
+      - playwright
+      - test
+      env:
+      - name: PUSHGATEWAY_URL
+        value: http://pushgateway:9091
+      image: test-runner:v1
+      name: playwright
+      resources: {}
+    inputs:
+      artifacts:
+      - http:
+          url: http://downlink-fetcher.downlink.svc:8080/v1/artifacts/default/golden-git/3f2a9c1d5e8b7a6f4c3d2e1f0a9b8c7d6e5f4a3b.tar.gz?token=Qm9
+        name: tests
+        path: /app/tests
+    metadata: {}
+    name: run
+    outputs: {}
+status:
+  finishedAt: null
+  startedAt: null

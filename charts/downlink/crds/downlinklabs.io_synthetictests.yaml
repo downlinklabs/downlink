@@ -14,7 +14,20 @@ spec:
     singular: synthetictest
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .spec.schedule
+      name: Schedule
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="SourceReady")].reason
+      name: Source
+      type: string
+    - jsonPath: .status.lastRunPhase
+      name: Last Run
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: SyntheticTest is the Schema for the synthetictests API.
@@ -1720,6 +1733,99 @@ spec:
                   LastRunPhase is the phase of the most recent SyntheticTestRun (Succeeded, Failed, or Running).
                   Empty when the test has never run.
                 type: string
+              source:
+                description: Source is the external test source the fetcher has prepared
+                  for runs. Absent for inline tests.
+                properties:
+                  digest:
+                    description: Digest is the sha256 digest of the prepared archive
+                      for Revision.
+                    type: string
+                  history:
+                    description: History holds the current revision and up to two
+                      previous ones, newest first.
+                    items:
+                      description: SourceRevision is one prepared revision of an external
+                        test source.
+                      properties:
+                        digest:
+                          description: Digest is the sha256 digest of the prepared
+                            archive.
+                          type: string
+                        preparedTime:
+                          description: PreparedTime is when the fetcher prepared this
+                            revision.
+                          format: date-time
+                          type: string
+                        revision:
+                          description: Revision is the immutable revision, such as
+                            a full git commit SHA.
+                          type: string
+                        sourceHash:
+                          description: SourceHash identifies the source declaration
+                            that produced this revision.
+                          type: string
+                        url:
+                          description: URL is the signed, cluster-internal download
+                            URL of the prepared archive.
+                          type: string
+                      required:
+                      - digest
+                      - preparedTime
+                      - revision
+                      - sourceHash
+                      - url
+                      type: object
+                    maxItems: 3
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  lastError:
+                    description: LastError describes the most recent failed check
+                      or pull. Cleared by the next success.
+                    properties:
+                      message:
+                        description: Message describes the failure without credentials.
+                        maxLength: 1024
+                        type: string
+                      reason:
+                        description: Reason classifies the failure.
+                        enum:
+                        - Unauthorized
+                        - NotFound
+                        - Timeout
+                        - Unreachable
+                        - InvalidBundle
+                        - UnsupportedMediaType
+                        - Unknown
+                        type: string
+                      time:
+                        description: Time is when the failure happened.
+                        format: date-time
+                        type: string
+                    required:
+                    - message
+                    - reason
+                    - time
+                    type: object
+                  observedGeneration:
+                    description: ObservedGeneration is the SyntheticTest generation
+                      the fetcher last acted on.
+                    format: int64
+                    type: integer
+                  revision:
+                    description: |-
+                      Revision is the immutable revision offered to new runs, such as a full git commit SHA.
+                      Empty until the first successful pull.
+                    type: string
+                  sourceHash:
+                    description: SourceHash identifies the source declaration that
+                      produced Revision.
+                    type: string
+                  url:
+                    description: URL is the signed, cluster-internal download URL
+                      of the prepared archive for Revision.
+                    type: string
+                type: object
             type: object
         type: object
     served: true

@@ -69,7 +69,7 @@ var _ = Describe("SyntheticTest source credentials", func() {
 			}}, "spec.source.bucket.secretRef"),
 		Entry("oci pullSecrets", "creds-empty-oci",
 			downlinkv1alpha1.SyntheticTestSource{OCI: &downlinkv1alpha1.OCISource{
-				Ref: "ghcr.io/acme/tests:v1", PullSecrets: []corev1.LocalObjectReference{{Name: "ok"}, {}},
+				Ref: testOCIRef, PullSecrets: []corev1.LocalObjectReference{{Name: "ok"}, {}},
 			}}, "spec.source.oci.pullSecrets"),
 	)
 })

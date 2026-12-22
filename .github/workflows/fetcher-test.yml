@@ -1,0 +1,30 @@
+name: Fetcher Tests
+
+on:
+  push:
+    paths:
+      - "fetcher/**"
+      - "operator/api/**"
+      - "operator/pkg/**"
+      - "go.work"
+  pull_request:
+    paths:
+      - "fetcher/**"
+      - "operator/api/**"
+      - "operator/pkg/**"
+      - "go.work"
+
+jobs:
+  test:
+    name: Run on Ubuntu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: fetcher/go.mod
+
+      - name: Running Tests
+        working-directory: fetcher
+        run: make test
