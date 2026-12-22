@@ -394,3 +394,31 @@ var _ = Describe("Reconciler head replacement", func() {
 		Expect(after.History[0].Digest).To(Equal(good.Digest))
 	})
 })
+
+var _ = Describe("Reconciler restart after an archive format change", func() {
+	It("records the rebuilt digest when it differs from the one in status", func() {
+		f := newReconcilerFixture()
+		f.resolver.set(f.url, shaA)
+		test := f.createTest("reformat", gitSpec(f.url, "main", ""))
+		f.reconcile(test)
+		good := f.source(test)
+
+		stale := good.DeepCopy()
+		stale.Digest = "sha256:" + strings.Repeat("1", 64)
+		stale.History[0].Digest = stale.Digest
+		stored := &downlinkv1alpha1.SyntheticTest{}
+		Expect(k8sClient.Get(suiteCtx, client.ObjectKeyFromObject(test), stored)).To(Succeed())
+		stored.Status.Source = stale
+		Expect(k8sClient.Status().Update(suiteCtx, stored)).To(Succeed())
+
+		err := f.reconciler.Reprepare(suiteCtx)
+		if err != nil {
+			Expect(err.Error()).NotTo(ContainSubstring(f.namespace + "/reformat"))
+		}
+
+		after := f.source(test)
+		Expect(after.Digest).To(Equal(good.Digest))
+		Expect(after.History[0].Digest).To(Equal(good.Digest))
+		Expect(f.reconciler.Store.Has(good.Digest)).To(BeTrue())
+	})
+})

@@ -261,37 +261,47 @@ func (r *Reconciler) reprepareTest(ctx context.Context, test *downlinkv1alpha1.S
 		return nil
 	}
 	hash := downlinkv1alpha1.ExternalSourceHash(test.Spec.Source)
-	for _, entry := range test.Status.Source.History {
+	next := test.Status.Source.DeepCopy()
+	changed := false
+	for i, entry := range next.History {
 		if entry.SourceHash != hash || r.Store.Has(entry.Digest) {
 			continue
 		}
-		if err := r.rebuild(ctx, source, entry); err != nil {
+		digest, err := r.rebuild(ctx, source, entry)
+		if err != nil {
 			return fmt.Errorf("re-prepare %s/%s revision %s: %w", test.Namespace, test.Name, entry.Revision, err)
 		}
+		if digest != entry.Digest {
+			next.History[i].Digest = digest
+			changed = true
+		}
 	}
-	return nil
+	if !changed {
+		return nil
+	}
+	if len(next.History) > 0 {
+		next.Digest = next.History[0].Digest
+	}
+	return ignoreGone(PatchSource(ctx, r.Client, test, next))
 }
 
-func (r *Reconciler) rebuild(ctx context.Context, source *downlinkv1alpha1.GitSource, entry downlinkv1alpha1.SourceRevision) error {
+func (r *Reconciler) rebuild(ctx context.Context, source *downlinkv1alpha1.GitSource,
+	entry downlinkv1alpha1.SourceRevision) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.PullTimeout)
 	defer cancel()
 	prepared, err := r.Preparer.Prepare(ctx, source.URL, entry.Revision, []string{source.Path})
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer prepared.Cleanup()
 	if missing := prepared.Missing[source.Path]; missing != nil {
-		return missing
+		return "", missing
 	}
-	data, digest, err := Archive(prepared.Dirs[source.Path], prepared.CommitTime)
+	data, _, err := Archive(prepared.Dirs[source.Path], prepared.CommitTime)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if digest != entry.Digest {
-		return fmt.Errorf("rebuilt archive has digest %s, status records %s", digest, entry.Digest)
-	}
-	_, err = r.Store.Put(data)
-	return err
+	return r.Store.Put(data)
 }
 
 func ignoreGone(err error) error {

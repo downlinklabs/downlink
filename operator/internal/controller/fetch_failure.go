@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -114,8 +115,13 @@ func failedInArgoInit(message string) bool {
 	return strings.HasPrefix(strings.TrimSpace(message), argoInitContainerPrefix)
 }
 
+var dialTimeoutPattern = regexp.MustCompile(`dial tcp [^\s]+: i/o timeout`)
+
 func reasonFromMessage(message string) (downlinkv1alpha1.FetchFailureReason, bool) {
 	lower := strings.ToLower(message)
+	if dialTimeoutPattern.MatchString(lower) {
+		return downlinkv1alpha1.FetchFailureUnreachable, true
+	}
 	for _, rule := range reasonRules {
 		for _, match := range rule.matches {
 			if strings.Contains(lower, match) {

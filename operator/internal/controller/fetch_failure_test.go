@@ -221,6 +221,8 @@ var _ = Describe("reasonFromMessage", func() {
 		},
 		Entry("deadline exceeded", "context deadline exceeded", downlinkv1alpha1.FetchFailureTimeout, true),
 		Entry("i/o timeout", "read tcp: i/o timeout", downlinkv1alpha1.FetchFailureTimeout, true),
+		Entry("a connection that never opens is unreachable", "dial tcp 10.43.130.12:8080: i/o timeout",
+			downlinkv1alpha1.FetchFailureUnreachable, true),
 		Entry("timed out", "request timed out", downlinkv1alpha1.FetchFailureTimeout, true),
 		Entry("no such host", "lookup x: no such host", downlinkv1alpha1.FetchFailureUnreachable, true),
 		Entry("connection refused", "connect: connection refused", downlinkv1alpha1.FetchFailureUnreachable, true),
